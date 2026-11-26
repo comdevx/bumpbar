@@ -1,0 +1,59 @@
+# Bumpbar
+
+Personal macOS menu bar app that checks Homebrew, App Store (mas), npm/pnpm globals, rustup, uv
+tools and macOS for updates and runs the safe ones. Personal use on this Mac only; local git, no
+remote (D-002). Plan: `docs/plans/2026-11-26-bumpbar.md`. Decisions and their reasons:
+`docs/decisions.md` (never reverse one silently). Tasks: `docs/task.md` + `docs/tasks/`.
+
+## Build and test
+
+Every compile and test goes through the machine queue (`~/.claude/bin/heavy-lock run -n build -- ...`).
+
+| What | Command |
+|---|---|
+| Unit + render tests | `~/.claude/bin/heavy-lock run -n build -- swift test` |
+| Real read-only check commands through the parsers | `BUMPBAR_INTEGRATION=1` + the test command |
+| Real sudo, cancel and wrong-password paths only (no password needed) | `BUMPBAR_SUDO_INTEGRATION=1` + `swift test --filter Sudo` |
+| Real npm update end to end | `npm install -g ms@2.0.0`, then `BUMPBAR_E2E=1` + the test command, then `npm uninstall -g ms` |
+| Mockup fidelity (9 frames, 2 pt tolerance) | `scripts/fidelity.sh [out-dir]` (default `.build/fidelity`) |
+| Build, sign ad hoc, install `~/Applications/Bumpbar.app` | `scripts/build-app.sh` (re-execs through heavy-lock, quits the running app first) |
+
+Owner-present checks (need the real Mac password; never run them without the owner):
+- `.build/debug/bumpbar-sudo-manual [--brew-cask <token>]`: two sudo items in one run, expect
+  exactly 1 prompt and no password in the logs.
+- `~/Applications/Bumpbar.app/Contents/MacOS/Bumpbar --qa-password-check`: the real app's password
+  panel; report in `~/Library/Application Support/Bumpbar/qa-password-check.txt`.
+
+`BUMPBAR_DEMO_ITEMS=N` launches the app with N made-up npm items and no checks. QA and demo
+launches never write `last-results.json`.
+
+## Rules that are easy to break
+
+- Never run real updates from tests or experiments except the npm `ms` e2e above. Tests use stub
+  runners or harmless commands.
+- Homebrew: never `--greedy` (D-007), drop stale casks (app or pkg receipt gone), query cask info
+  one token per call (one untrusted-tap cask breaks a multi-token call).
+- Major npm/pnpm bumps and every macOS item are notify only; "Update all" never runs them (D-005).
+- Commands are argv arrays, never a shell; package names pass `NameValidator` first.
+- Password (D-004): kept only in the broker's single mlocked buffer for one run, zeroed in place,
+  never logged or persisted. `SUDO_ASKPASS` is a per-run symlink in a 0700 dir; do NOT add env vars
+  for the helper (Homebrew's `bin/brew` re-execs with `env -i` and drops them). The broker trusts a
+  request only after kernel checks: peer is our helper binary, its parent is `/usr/bin/sudo`, that
+  sudo descends from the runner's current child and is in its process group, and a password item is
+  running. Group membership alone is not enough (a same-user process can `setpgid` into it).
+- App Store updates run `sudo -A /opt/homebrew/bin/mas update <adamID>` (plain mas ignores
+  SUDO_ASKPASS) and are verified afterwards: still outdated or duplicate copies -> Warning (D-006).
+  A VPN breaks App Store downloads ("No bag entry", TLS -1200).
+- Timeouts of password items: SIGTERM to sudo, never SIGKILL a root group; if pipes stay open the
+  item is a Warning and later password items are skipped.
+- UI changes need an approved mockup in `docs/mockups/` first; specs in `docs/mockups/spec/`; the
+  fidelity gate must stay at 0 FAIL. UI strings are English only (D-003).
+- This Mac's calendar is Buddhist: tests that format dates must set a Gregorian calendar.
+- Notification authorization reads "denied" while the first permission prompt is still pending;
+  do not treat it as final at first launch.
+
+## Where things live
+
+- Logs: `~/Library/Logs/Bumpbar/` (one file per item per run, 30 days).
+- State: `~/Library/Application Support/Bumpbar/` (`last-results.json`, `run-state.json`).
+- Settings: UserDefaults domain `com.local.bumpbar`.
