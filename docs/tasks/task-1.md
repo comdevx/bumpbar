@@ -13,10 +13,10 @@ Answer the open questions of plan milestone 1 by real runs on this Mac before an
 - [x] Two separate sudo processes in one run: confirm whether the second calls askpass again (decides how often the in-memory cache is used)
 - [x] Wrong password: confirm how many times sudo calls askpass before failing and the exit code
 - [x] Cancel (helper exits non-zero): confirm sudo's exit code and message
-- [ ] Homebrew passes `-A` with `SUDO_ASKPASS` set: verified on a real brew command that calls sudo (a pkg cask upgrade if one is outdated; otherwise recorded as not testable now)
+- [x] Homebrew passes `-A` with `SUDO_ASKPASS` set: verified on a real brew command that calls sudo (a pkg cask upgrade if one is outdated; otherwise recorded as not testable now)
 - [x] mas: installed with `brew install mas`; `mas outdated --json` output captured as a fixture; how `mas update` gets root without a tty (SUDO_ASKPASS, `sudo -A mas`, or prior `sudo -A -v`)
 - [x] A locally built, ad-hoc signed `.app` (LSUIElement) can post a `UNUserNotificationCenter` notification and register with `SMAppService.mainApp`
-- [ ] Findings written into the plan (Password broker, Sources) and `docs/decisions.md`
+- [x] Findings written into the plan (Password broker, Sources) and `docs/decisions.md`
 
 ## Implementation Notes
 - Spike code lives in the scratchpad, not the repo; only findings and fixtures come back.
@@ -34,6 +34,9 @@ Answer the open questions of plan milestone 1 by real runs on this Mac before an
 - Decision for the app: App Store updates run `sudo -A /opt/homebrew/bin/mas update <adamID>` (askpass proven in run B; the network part proven by the owner's run). After each mas update, re-run `mas outdated` and `mdfind 'kMDItemAppStoreAdamID == <id>'`; if the item is still outdated or more than one copy exists, show the item as a warning with the paths instead of Done. Cleanup by the owner (delete old Outline.app, rename App.app): now one copy, `/Applications/Outline.app` 1.23.0, `mas outdated` empty. A network/TLS error or "No bag entry" shows "App Store unreachable - check VPN or connection".
 - Ad-hoc signed app in ~/Applications: `SMAppService.mainApp.register()` -> enabled (no approval needed), `unregister()` -> notRegistered. Notification permission prompt IS presented by usernoted for the ad-hoc app (log: "Presenting ... category permission as alert"); nobody clicked within 20 s / 90 s, so authorization stayed unanswered (status read 1 while the prompt was pending: do not treat 1 at first launch as a final denial). Third run (bundle id com.local.bumpbar-spike3) with the owner clicking Allow: `requestAuthorization granted=true error=nil`, `add() error=nil`, status 2, usernoted log "Presenting ... as banner". Notifications work for the ad-hoc app.
 - `sfltool dumpbtm` keeps a stale BumpbarSpike entry after unregister + delete (harmless).
+
+- Homebrew pkg cask, real run (owner suggested testing an installed cask): `SUDO_ASKPASS=<helper> brew upgrade --cask xquartz` with no tty, 2.8.5 -> 2.8.6, exit 0. Brew ran sudo for the pkg uninstall AND the installer, but the helper was called only ONCE (parent /usr/bin/sudo): brew's sudo calls share one parent process, so sudo's per-parent cache covers the rest. => one prompt per brew invocation; the broker cache matters across items. Installer printed "The install requires logging out now." -> surface installer notes like this on the item.
+- Non-greedy `brew outdated` hides casks marked `auto_updates` even when the app never updated itself: xquartz (2.8.5 vs 2.8.6), microsoft-auto-update, cloudflare-warp, microsoft-teams, wireshark-app were all behind and not listed.
 
 ## Handoff
 - Done so far: password criteria 1-4, login item, notifications (delivered after Allow).
