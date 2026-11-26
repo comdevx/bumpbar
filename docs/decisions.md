@@ -37,3 +37,8 @@
 - Decision: keep `sudo -A /opt/homebrew/bin/mas update` and brew's own sudo calls without checking the target binary's owner/signature.
 - Why: `/opt/homebrew` is owned by the user, so a same-user process could swap `mas` (or a downloaded pkg) and gain root when the password is typed. This is inherent to Homebrew itself (plain `brew upgrade` has the same exposure); checking signatures of every installer is out of scope for a personal tool. Found by the Opus review of task 3.
 - Rejected: signature checks before sudo — large effort, does not cover brew's own sudo calls.
+
+## D-009: Quit lives in a menu on the gear button (2026-11-26)
+- Decision: the popover's gear button opens a small menu: "Settings…" and "Quit Bumpbar".
+- Why: the approved mockup had no Quit; owner chose the common menu bar app pattern.
+- Rejected: Quit button in the Settings window; right-click on the menu bar icon (hard to discover).
