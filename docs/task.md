@@ -1,0 +1,10 @@
+# Tasks
+
+| # | Task Title | Status | Ref |
+|---|---|---|---|
+| 1 | Spike: askpass without a terminal, mas root path, notifications and login item for an ad-hoc app | ⬜ | [task-1](tasks/task-1.md) |
+| 2 | Core: sources, parsers, policy, fixtures, tests | ⬜ | [task-2](tasks/task-2.md) |
+| 3 | Runner, logs, password broker, tests | ⬜ | [task-3](tasks/task-3.md) |
+| 4 | SwiftUI views per mockup frames 1-9, render tests, side-by-side images | ⬜ | [task-4](tasks/task-4.md) |
+| 5 | App bundle, login item, schedule, notifications, end-to-end runs | ⬜ | [task-5](tasks/task-5.md) |
+| 6 | Project CLAUDE.md and README | ⬜ | [task-6](tasks/task-6.md) |
