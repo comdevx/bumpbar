@@ -28,6 +28,9 @@ Serial job runner, per-item log files with 30-day retention, the askpass helper 
 - [x] `swift test` output recorded
 - [ ] Real `sudo -A -k true` twice in one run with the owner typing once; logs scanned for the password
 
+## Owner-present runs
+- 2026-11-26 17:3x, commit cf3d5ed + absolute-helper-path fix: `.build/debug/bumpbar-sudo-manual` -> both `sudo -A -k /usr/bin/true` items done, password prompts shown: 1, password found in logs: no, broker wiped: true, no sudo creds left afterwards. Must be re-run after the review fixes (peer verification changes the request path).
+
 ## Handoff
 - Done so far:
 - Next step:
