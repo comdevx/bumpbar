@@ -9,10 +9,10 @@ Answer the open questions of plan milestone 1 by real runs on this Mac before an
 - Decisions: `docs/decisions.md`
 
 ## Acceptance Criteria
-- [ ] `sudo -A -k true` from a process with no tty, with `SUDO_ASKPASS` pointing at a helper, gets the password from the helper (owner types it once)
-- [ ] Two separate sudo processes in one run: confirm whether the second calls askpass again (decides how often the in-memory cache is used)
-- [ ] Wrong password: confirm how many times sudo calls askpass before failing and the exit code
-- [ ] Cancel (helper exits non-zero): confirm sudo's exit code and message
+- [x] `sudo -A -k true` from a process with no tty, with `SUDO_ASKPASS` pointing at a helper, gets the password from the helper (owner types it once)
+- [x] Two separate sudo processes in one run: confirm whether the second calls askpass again (decides how often the in-memory cache is used)
+- [x] Wrong password: confirm how many times sudo calls askpass before failing and the exit code
+- [x] Cancel (helper exits non-zero): confirm sudo's exit code and message
 - [ ] Homebrew passes `-A` with `SUDO_ASKPASS` set: verified on a real brew command that calls sudo (a pkg cask upgrade if one is outdated; otherwise recorded as not testable now)
 - [ ] mas: installed with `brew install mas`; `mas outdated --json` output captured as a fixture; how `mas update` gets root without a tty (SUDO_ASKPASS, `sudo -A mas`, or prior `sudo -A -v`)
 - [ ] A locally built, ad-hoc signed `.app` (LSUIElement) can post a `UNUserNotificationCenter` notification and register with `SMAppService.mainApp`
@@ -25,10 +25,19 @@ Answer the open questions of plan milestone 1 by real runs on this Mac before an
 ## Testing Checklist
 - [ ] Each criterion above backed by a recorded command and its output
 
+## Findings (2026-11-26, recorded runs in the session scratchpad spike-pw/ and spike-app/)
+- askpass, no tty: `SUDO_ASKPASS=<helper> sudo -A -k true` exit 0; helper called once with arg `Password:`, parent process is sudo.
+- Credentials are cached per parent process without a tty: a second `sudo -A true` from another process (child `sh`) called the helper again; `sudo -A -k <cmd>` does not refresh the cache. Every brew/mas invocation spawns its own sudo, so the in-memory per-run cache (D-004) is required.
+- Wrong password: sudo itself calls the helper 3 times in the same sudo process ("Sorry, try again." x2, then "sudo: 3 incorrect password attempts"), exit 1. The broker can detect "wrong" as a repeat request from the same sudo pid.
+- Cancel (helper exit 1): helper called once, "sudo: no password was provided", exit 1.
+- mas 7.0.0: `mas outdated --json` prints JSON Lines (one object per app; fields adamID, name, version, newVersion, bundleID, ...), stderr may carry a Spotlight indexing warning; fixture saved as scratchpad fixtures/mas-outdated.jsonl. Plain `mas update <id>` ignores SUDO_ASKPASS ("a terminal is required to read the password"), exit 1. `sudo -A mas update <id>` got the password via the helper but failed: `ISErrorDomain Code=3 "No bag entry" ... Could not find key 'buyProduct' in bag.` (mas issue #1361: caused by proxy/VPN there; no proxy and VPNs disconnected here).
+- Ad-hoc signed app in ~/Applications: `SMAppService.mainApp.register()` -> enabled (no approval needed), `unregister()` -> notRegistered. Notification permission prompt IS presented by usernoted for the ad-hoc app (log: "Presenting ... category permission as alert"); nobody clicked within 20 s / 90 s, so authorization stayed unanswered (status read 1).
+- `sfltool dumpbtm` keeps a stale BumpbarSpike entry after unregister + delete (harmless).
+
 ## Handoff
-- Done so far:
-- Next step:
-- Blockers / open questions:
+- Done so far: password criteria 1-4, login item, notification prompt shown.
+- Next step: (a) rerun spike-app with the owner clicking Allow to confirm delivery; (b) owner runs `mas update 1356178125` in Terminal.app to tell whether "No bag entry" comes from running mas under sudo or from the App Store account/network; then choose the mas path (sudo -A mas, or a pty). (c) Homebrew -A on a real pkg cask: no pkg cask outdated today (anydesk, jupyterlab-app, neohtop, tiled are app casks; anydesk and jupyterlab-app are stale; anydesk breaks `brew info` with "invalid date or strptime format - '20260607222215'").
+- Blockers / open questions: owner input for (a) and (b).
 
 ## Commits
 
