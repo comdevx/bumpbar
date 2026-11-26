@@ -5,6 +5,8 @@ import Foundation
 // Runs `sudo -A -k /usr/bin/true` twice in ONE run: the owner types the real password once
 // (macOS dialog), both items must succeed, then the logs are scanned for the password.
 // Changes nothing on the system. Run:  swift run bumpbar-sudo-manual
+// With `--brew-cask <token>` the first item is a real `brew reinstall --cask <token>` (same version;
+// proves the path where Homebrew itself spawns sudo), the second is `sudo -A -k /usr/bin/true`.
 
 /// Shows a native dialog with a hidden answer. Cancel (or any osascript error) returns nil.
 final class DialogPrompter: PasswordPrompter, @unchecked Sendable {
@@ -43,6 +45,14 @@ guard FileManager.default.isExecutableFile(atPath: askpass) else {
     exit(2)
 }
 
+let brewCask: String? = {
+    let a = CommandLine.arguments
+    guard let i = a.firstIndex(of: "--brew-cask"), i + 1 < a.count else { return nil }
+    let token = a[i + 1]
+    guard NameValidator.isValidPackageName(token) else { print("invalid cask token"); exit(2) }
+    return token
+}()
+
 let logDir = FileManager.default.temporaryDirectory.appendingPathComponent("bumpbar-manual-\(UUID().uuidString)")
 let prompter = DialogPrompter()
 let broker = PasswordBroker(prompter: prompter, askpassPath: askpass)
@@ -50,10 +60,16 @@ let runner = UpdateRunner(
     runner: ProcessRunner(),
     broker: broker,
     logStore: LogStore(directory: logDir),
-    commandBuilder: { _ in UpdateCommand(executable: "/usr/bin/sudo", arguments: ["-A", "-k", "/usr/bin/true"]) }
+    commandBuilder: { item in
+        if let cask = brewCask, item.name == cask {
+            return UpdateCommand(executable: "/opt/homebrew/bin/brew", arguments: ["reinstall", "--cask", cask])
+        }
+        return UpdateCommand(executable: "/usr/bin/sudo", arguments: ["-A", "-k", "/usr/bin/true"])
+    }
 )
-let items = ["one", "two"].map {
-    UpdateItem(source: .homebrewCask, name: "sudo-test-\($0)", currentVersion: "1", latestVersion: "2", needsPassword: true)
+let names = brewCask.map { [$0, "sudo-test-two"] } ?? ["sudo-test-one", "sudo-test-two"]
+let items = names.map {
+    UpdateItem(source: .homebrewCask, name: $0, currentVersion: "1", latestVersion: "2", needsPassword: true)
 }
 let summary = await runner.run(items: items)
 var exitCode: Int32 = 0
