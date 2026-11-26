@@ -33,13 +33,29 @@ enum PeerRules {
     }
 
     static func accepts(peerPath: String?, helperPath: String, parentPath: String?, sudoPath: String,
-                        parentPGID: pid_t, expectedPGID: pid_t) -> Bool {
+                        parentPGID: pid_t, expectedPGID: pid_t, descendsFromLeader: Bool) -> Bool {
         // 1. The peer binary is our helper (symlinks resolved on both sides).
         guard let peerPath, realPath(peerPath) == realPath(helperPath) else { return false }
         // 2. Its parent is sudo.
         guard let parentPath, realPath(parentPath) == realPath(sudoPath) else { return false }
         // 3. That sudo belongs to the process group of the child the runner is running.
-        return expectedPGID > 1 && parentPGID == expectedPGID
+        guard expectedPGID > 1 && parentPGID == expectedPGID else { return false }
+        // 4. Group membership alone is not enough (any same-user process can setpgid into the group):
+        //    sudo must descend from the group leader, the child the runner spawned.
+        return descendsFromLeader
+    }
+
+    /// True when `pid` is the leader or reaches it by following parent links (at most `maxDepth`
+    /// steps; stops at pid <= 1 or a process the kernel no longer knows).
+    static func descends(from pid: pid_t, toLeader leader: pid_t, maxDepth: Int = 16, parentOf: (pid_t) -> pid_t?) -> Bool {
+        guard leader > 1 else { return false }
+        var cur = pid
+        for _ in 0..<maxDepth {
+            if cur == leader { return true }
+            guard cur > 1, let next = parentOf(cur) else { return false }
+            cur = next
+        }
+        return false
     }
 }
 
@@ -82,8 +98,10 @@ public struct KernelPeerVerifier: PeerVerifier {
         guard getsockopt(clientFD, SOL_LOCAL, LOCAL_PEERPID, &pid, &len) == 0, pid > 0,
               let peer = ProcSnapshot.read(pid), peer.ppid > 1,
               let parent = ProcSnapshot.read(peer.ppid) else { return nil }
+        let descends = PeerRules.descends(from: parent.pid, toLeader: sudoPGID) { ProcSnapshot.read($0)?.ppid }
         guard PeerRules.accepts(peerPath: peer.path, helperPath: helperPath, parentPath: parent.path,
-                                sudoPath: sudoPath, parentPGID: parent.pgid, expectedPGID: sudoPGID) else { return nil }
+                                sudoPath: sudoPath, parentPGID: parent.pgid, expectedPGID: sudoPGID,
+                                descendsFromLeader: descends) else { return nil }
         return SudoIdentity(pid: parent.pid, startSec: parent.startSec, startUsec: parent.startUsec)
     }
 

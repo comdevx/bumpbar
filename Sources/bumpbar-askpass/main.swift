@@ -56,6 +56,9 @@ nonisolated(unsafe) let reply = UnsafeMutableRawPointer.allocate(byteCount: capa
 memset(reply, 0, capacity + 1)
 _ = mlock(reply, capacity + 1)
 
+// Residual (accepted, same-user attacker): SIGTERM/SIGKILL while the password is in `reply`
+// (read/write window) skips `finish()`, so the mlocked buffer is not zeroed by us; it stays
+// until the kernel reaps the process and frees the pages.
 func finish(_ code: Int32) -> Never {
     _ = memset_s(reply, capacity + 1, 0, capacity + 1)
     exit(code)

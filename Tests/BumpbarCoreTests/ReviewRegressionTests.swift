@@ -137,7 +137,7 @@ struct PeerVerificationTests {
     @Test func F1_peerRulesEachRuleAloneRefuses() {
         let helper = TestPaths.askpass
         let ok = { (peer: String?, parent: String?, pgid: pid_t, expected: pid_t) in
-            PeerRules.accepts(peerPath: peer, helperPath: helper, parentPath: parent, sudoPath: "/usr/bin/sudo", parentPGID: pgid, expectedPGID: expected)
+            PeerRules.accepts(peerPath: peer, helperPath: helper, parentPath: parent, sudoPath: "/usr/bin/sudo", parentPGID: pgid, expectedPGID: expected, descendsFromLeader: true)
         }
         #expect(ok(helper, "/usr/bin/sudo", 500, 500))
         #expect(!ok("/usr/bin/true", "/usr/bin/sudo", 500, 500), "peer is not the helper")
@@ -146,13 +146,28 @@ struct PeerVerificationTests {
         #expect(!ok(helper, nil, 500, 500), "parent path unknown")
         #expect(!ok(helper, "/usr/bin/sudo", 501, 500), "sudo is in another process group")
         #expect(!ok(helper, "/usr/bin/sudo", 0, 0), "no valid group")
+        #expect(!PeerRules.accepts(peerPath: helper, helperPath: helper, parentPath: "/usr/bin/sudo", sudoPath: "/usr/bin/sudo",
+                                   parentPGID: 500, expectedPGID: 500, descendsFromLeader: false), "same group but no ancestry")
+    }
+
+    @Test func F1b_ancestryWalkRequiresReachingTheLeader() {
+        // pid -> ppid table. 500 = leader (brew), 600 = ruby, 700 = sudo; 900 = attacker's own shell.
+        let table: [pid_t: pid_t] = [700: 600, 600: 500, 500: 100, 800: 900, 900: 1, 100: 1]
+        let parent: (pid_t) -> pid_t? = { table[$0] }
+        #expect(PeerRules.descends(from: 500, toLeader: 500, parentOf: parent), "sudo is the leader itself (mas)")
+        #expect(PeerRules.descends(from: 700, toLeader: 500, parentOf: parent), "through an intermediate process (brew -> ruby -> sudo)")
+        #expect(!PeerRules.descends(from: 800, toLeader: 500, parentOf: parent), "same pgid, unrelated ancestry")
+        #expect(!PeerRules.descends(from: 700, toLeader: 1, parentOf: parent))
+        #expect(!PeerRules.descends(from: 700, toLeader: 500, maxDepth: 1, parentOf: parent), "walk is bounded")
+        let loop: [pid_t: pid_t] = [10: 11, 11: 10]
+        #expect(!PeerRules.descends(from: 10, toLeader: 500) { loop[$0] }, "cycles terminate")
     }
 
     @Test func F1_helperPathIsComparedAfterResolvingSymlinks() throws {
         let dir = TestPaths.tempDir("lnk")
         let link = dir.appendingPathComponent("helper-link").path
         try FileManager.default.createSymbolicLink(atPath: link, withDestinationPath: TestPaths.askpass)
-        #expect(PeerRules.accepts(peerPath: TestPaths.askpass, helperPath: link, parentPath: "/usr/bin/sudo", sudoPath: "/usr/bin/sudo", parentPGID: 7, expectedPGID: 7))
+        #expect(PeerRules.accepts(peerPath: TestPaths.askpass, helperPath: link, parentPath: "/usr/bin/sudo", sudoPath: "/usr/bin/sudo", parentPGID: 7, expectedPGID: 7, descendsFromLeader: true))
     }
 
     // MARK: Finding 5 - counting keyed on the kernel's sudo identity
@@ -482,5 +497,58 @@ struct StopAndWipeTests {
         let s = await run
         #expect(s?.items.map(\.status) == [.done, .skipped(reason: "Password cleared"), .skipped(reason: "Password cleared")])
         #expect(blocker.calls.count == 1, "no command was started for the skipped items")
+    }
+}
+
+
+// MARK: Finding 2 - a prompter that ignores dismissPrompt() cannot hold a request
+
+/// First call never returns (ignores cancellation and dismissPrompt); later calls answer.
+final class HangingPrompter: PasswordPrompter, @unchecked Sendable {
+    private let lock = NSLock()
+    private var calls = 0
+    var promptCount: Int { lock.withLock { calls } }
+    func promptForPassword(item: String, wrongPassword: Bool, attempt: Int) async -> [UInt8]? {
+        let n = lock.withLock { () -> Int in calls += 1; return calls }
+        if n == 1 { await withCheckedContinuation { (_: CheckedContinuation<Void, Never>) in } }
+        return Array("LATER-pw".utf8)
+    }
+}
+
+@Suite("F2b prompter independence", .serialized)
+struct PrompterIndependenceTests {
+    @Test func F2b_endItemResolvesARequestWhoseCallerNeverReturns() async throws {
+        let prompter = HangingPrompter()
+        let b = try newBroker(prompter)
+        defer { b.wipe() }
+        b.beginRunningItem("A")
+        let req = Task { await b.handleRequest(pid: 1, prompt: "P") }
+        #expect(await waitUntil { prompter.promptCount == 1 })
+        _ = b.endItem(success: false, stderr: "")
+        #expect(await req.value == nil)
+        #expect(b.passwordState == .ready, "a dropped prompt is not a user cancel")
+        b.beginRunningItem("B")
+        #expect(await b.handleRequest(pid: 2, prompt: "P") == Array("LATER-pw".utf8), "a later item can still prompt")
+    }
+
+    @Test func F2b_wipeResolvesAHungPromptAndTheConnectionSlotIsFreed() async throws {
+        let prompter = HangingPrompter()
+        let b = try newBroker(prompter, maxConnections: 1)
+        defer { b.wipe() }
+        b.beginRunningItem("A")
+        let reply = Task.detached { try request(b) }
+        #expect(await waitUntil { prompter.promptCount == 1 })
+        _ = b.endItem(success: false, stderr: "")
+        #expect(try await reply.value == "NO\n")
+        b.beginRunningItem("B")
+        // The single slot is free again: a new request is served, not refused over the cap.
+        #expect(try request(b) == "OK\nLATER-pw")
+        // And wipe alone resolves a hung prompt.
+        let b2 = try newBroker(HangingPrompter())
+        b2.beginRunningItem("A")
+        let r2 = Task { await b2.handleRequest(pid: 1, prompt: "P") }
+        try await Task.sleep(nanoseconds: 100_000_000)
+        b2.wipe()
+        #expect(await r2.value == nil)
     }
 }

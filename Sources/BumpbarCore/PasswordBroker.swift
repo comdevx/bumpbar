@@ -67,6 +67,30 @@ private func zero(_ bytes: inout [UInt8]?) {
 /// request is served only when the kernel says the peer is the real helper binary, started by
 /// `/usr/bin/sudo`, inside the process group of the child the runner is running right now for a
 /// password item (see `PeerVerifier`).
+/// One open prompt, resolvable exactly once by whichever comes first: the prompter's answer or the
+/// broker's cancellation (item ended, run wiped). A prompter that ignores `dismissPrompt()` can
+/// therefore never hold a request, a worker thread or a connection slot.
+private final class PromptRace: @unchecked Sendable {
+    private let lock = NSLock()
+    private var cont: CheckedContinuation<[UInt8]?, Never>?
+    private var done = false
+    func arm(_ c: CheckedContinuation<[UInt8]?, Never>) { cont = c }
+    /// True when this call decided the race. A losing answer is zeroed.
+    @discardableResult
+    func resolve(_ answer: inout [UInt8]?) -> Bool {
+        let c: CheckedContinuation<[UInt8]?, Never>? = lock.withLock {
+            if done { return nil }
+            done = true
+            defer { cont = nil }
+            return cont
+        }
+        guard let c else { zero(&answer); return false }
+        c.resume(returning: answer)
+        return true
+    }
+    func cancel() { var none: [UInt8]? = nil; resolve(&none) }
+}
+
 public final class PasswordBroker: @unchecked Sendable {
     public static let wireMagic = "BUMPBAR-ASKPASS 1"
     public static let linkPrefix = "askpass-"
@@ -102,6 +126,7 @@ public final class PasswordBroker: @unchecked Sendable {
     private var wrongCount = 0
     private var promptInFlight = false
     private var promptGeneration = 0
+    private var promptRace: PromptRace?
     private var waiters: [CheckedContinuation<Bool, Never>] = []
     private var connections = 0
     private var records: [BrokerRequestRecord] = []
@@ -199,6 +224,7 @@ public final class PasswordBroker: @unchecked Sendable {
         refused = 0
         connections = 0
         promptInFlight = false
+        promptRace = nil
         zeroPassword()
         let gen = generation
         let thread = Thread { [weak self] in self?.acceptLoop(fd: fd, generation: gen) }
@@ -235,9 +261,12 @@ public final class PasswordBroker: @unchecked Sendable {
         sudoIdentities = []
         let hadPrompt = promptInFlight
         promptInFlight = false
+        let race = promptRace
+        promptRace = nil
         let pending = waiters
         waiters = []
         lock.unlock()
+        race?.cancel()
         for w in pending { w.resume(returning: false) }
         if hadPrompt { prompter.dismissPrompt() }
         if let dir {
@@ -276,7 +305,7 @@ public final class PasswordBroker: @unchecked Sendable {
     /// Closes the item. `success` = the item's command exited 0; `stderr` is its standard error
     /// (sudo's "N incorrect password attempt(s)" is what proves the last answer was wrong).
     public func endItem(success: Bool, stderr: String) -> PasswordItemOutcome {
-        let (outcome, hadPrompt, pending): (PasswordItemOutcome, Bool, [CheckedContinuation<Bool, Never>]) = lock.withLock {
+        let (outcome, hadPrompt, pending, race): (PasswordItemOutcome, Bool, [CheckedContinuation<Bool, Never>], PromptRace?) = lock.withLock {
             let reachedLimit = attempts.values.contains { $0 >= maxTries }
             attempts = [:]
             sudoIdentities = []
@@ -286,6 +315,8 @@ public final class PasswordBroker: @unchecked Sendable {
             itemGeneration += 1   // answers of this item's prompt are stale from now on
             let hadPrompt = promptInFlight
             promptInFlight = false
+            let race = promptRace
+            promptRace = nil
             let pending = waiters
             waiters = []
             let outcome: PasswordItemOutcome
@@ -299,8 +330,9 @@ public final class PasswordBroker: @unchecked Sendable {
                 state = .failed
                 outcome = .tooManyWrong
             } else { outcome = .normal }
-            return (outcome, hadPrompt, pending)
+            return (outcome, hadPrompt, pending, race)
         }
+        race?.cancel()
         for w in pending { w.resume(returning: false) }
         if hadPrompt { prompter.dismissPrompt() }
         return outcome
@@ -417,6 +449,26 @@ public final class PasswordBroker: @unchecked Sendable {
         return granted
     }
 
+    /// Runs the prompt and returns its answer, or nil as soon as this item/run is cancelled,
+    /// whether or not the prompter ever returns (it runs in its own task).
+    private func askRacing(item: String, wrong: Bool, attempt: Int, generation gen: Int) async -> [UInt8]? {
+        let race = PromptRace()
+        let prompter = self.prompter
+        return await withCheckedContinuation { (cont: CheckedContinuation<[UInt8]?, Never>) in
+            race.arm(cont)
+            let stale: Bool = lock.withLock {
+                guard active, itemGeneration == gen else { return true }
+                promptRace = race
+                return false
+            }
+            if stale { race.cancel(); return }
+            Task.detached {
+                var answer = await prompter.promptForPassword(item: item, wrongPassword: wrong, attempt: attempt)
+                race.resolve(&answer)
+            }
+        }
+    }
+
     /// Core rule set. True = the password is held and may be sent to the helper (see `sendReply`).
     func handleRequestCore(sudo: SudoIdentity, prompt: String) async -> Bool {
         switch decide(sudo) {
@@ -427,7 +479,7 @@ public final class PasswordBroker: @unchecked Sendable {
             lock.withLock { record(sudo.pid, attempt, retry, granted) }
             return granted
         case .ask(let item, let wrong, let attempt, let gen):
-            var answer = await prompter.promptForPassword(item: item, wrongPassword: wrong, attempt: attempt)
+            var answer = await askRacing(item: item, wrong: wrong, attempt: attempt, generation: gen)
             return finish(sudo, attempt: attempt, retry: wrong, generation: gen, answer: &answer)
         }
     }
