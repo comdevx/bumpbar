@@ -32,3 +32,8 @@
 - Decision: keep `brew outdated` without `--greedy`; casks marked `auto_updates` are not shown even if behind.
 - Why: owner choice after seeing the data: of 37 greedy results on this Mac, 26 were deleted apps and several had already updated themselves; only flutter (and maybe Android Studio) were really behind.
 - Rejected: greedy plus real-version comparison (app Info.plist / pkg receipt) — owner preferred the simple rule; greedy for all — false positives (Cursor, Ghostty, Lens).
+
+## D-008: Accepted risk: sudo runs user-writable Homebrew binaries (2026-11-26)
+- Decision: keep `sudo -A /opt/homebrew/bin/mas update` and brew's own sudo calls without checking the target binary's owner/signature.
+- Why: `/opt/homebrew` is owned by the user, so a same-user process could swap `mas` (or a downloaded pkg) and gain root when the password is typed. This is inherent to Homebrew itself (plain `brew upgrade` has the same exposure); checking signatures of every installer is out of scope for a personal tool. Found by the Opus review of task 3.
+- Rejected: signature checks before sudo — large effort, does not cover brew's own sudo calls.
