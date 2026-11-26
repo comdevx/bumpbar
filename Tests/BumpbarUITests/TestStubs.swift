@@ -1,0 +1,68 @@
+import Foundation
+import BumpbarCore
+@testable import BumpbarUI
+
+final class StubChecker: Checking, @unchecked Sendable {
+    var results: [SourceResult]
+    private(set) var requested: [[CheckTarget]] = []
+    init(_ results: [SourceResult] = []) { self.results = results }
+    func checkAll(_ targets: [CheckTarget]) async -> [SourceResult] {
+        requested.append(targets)
+        return results.filter { targets.contains($0.target) }
+    }
+}
+
+final class StubUpdater: Updating, @unchecked Sendable {
+    private let lock = NSLock()
+    private var subs: [AsyncStream<RunEvent>.Continuation] = []
+    var script: ((StubUpdater, [UpdateItem]) async -> RunSummary?)?
+    private(set) var ranItems: [[UpdateItem]] = []
+    private(set) var stopCalls = 0
+    private(set) var checkBegan = 0
+    var busy = false
+
+    func beginCheck() async -> Bool { if busy { return false }; checkBegan += 1; return true }
+    func endCheck() async {}
+    func events() async -> AsyncStream<RunEvent> {
+        AsyncStream { c in lock.withLock { subs.append(c) } }
+    }
+    func emit(_ e: RunEvent) { lock.withLock { subs }.forEach { $0.yield(e) } }
+    func run(items: [UpdateItem]) async -> RunSummary? {
+        ranItems.append(items)
+        if let script { return await script(self, items) }
+        let states = RunPlanner.updateAll(items).map { ItemRunState(item: $0, status: .done) }
+        return RunSummary(items: states, stopped: false)
+    }
+    func stopAfterCurrent() async { stopCalls += 1 }
+}
+
+final class StubSystem: SystemActions, @unchecked Sendable {
+    private(set) var copied: [String] = []
+    private(set) var calls: [String] = []
+    func copyToPasteboard(_ text: String) { copied.append(text) }
+    func openAppStore() { calls.append("appstore") }
+    func openSoftwareUpdate() { calls.append("softwareupdate") }
+    func revealInFinder(_ path: String) { calls.append("reveal:\(path)") }
+    func openFolder(_ path: String) { calls.append("folder:\(path)") }
+}
+
+final class StubLogReader: LogReading, @unchecked Sendable {
+    var files: [String: String] = [:]
+    func read(path: String) -> String? { files[path] }
+    func modificationDate(path: String) -> Date? { nil }
+}
+
+func isolatedDefaults() -> UserDefaults {
+    let name = "bumpbar.tests.\(UUID().uuidString)"
+    let d = UserDefaults(suiteName: name)!
+    d.removePersistentDomain(forName: name)
+    return d
+}
+
+func item(_ source: UpdateSource, _ name: String, _ from: String?, _ to: String, display: String? = nil,
+          password: Bool = false, notify: NotifyReason? = nil, restart: Bool = false) -> UpdateItem {
+    UpdateItem(source: source, name: name, displayName: display, currentVersion: from, latestVersion: to,
+               needsPassword: password, notifyOnly: notify, restartRequired: restart)
+}
+
+func target(_ t: CheckTarget, _ items: [UpdateItem]) -> SourceResult { SourceResult(target: t, items: items) }

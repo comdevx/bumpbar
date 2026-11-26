@@ -1,0 +1,20 @@
+#!/bin/bash
+# Renders the 9 mockup frames (swift test), then composes mockup|live images and a summary table.
+# Usage: scripts/fidelity.sh [output-dir]   (default: .build/fidelity)
+set -euo pipefail
+cd "$(dirname "$0")/.."
+OUT="${1:-$PWD/.build/fidelity}"
+export BUMPBAR_FIDELITY_OUT="$OUT"
+mkdir -p "$OUT"
+~/.claude/bin/heavy-lock run -n build -- swift test --filter BumpbarUITests.FidelityTests
+export NODE_PATH="$(npm root -g)"
+COMPOSER="$HOME/.claude/skills/mockup-design/scripts/compose-side-by-side.cjs"
+SUMMARY="$OUT/summary.md"
+printf '# Fidelity summary\n\n| frame | keys PASS | keys FAIL | total |\n|---|---|---|---|\n' > "$SUMMARY"
+for f in populated dark updating empty settings log icons password many; do
+  node "$COMPOSER" "$OUT/menu-$f/mockup.png" "$OUT/menu-$f/live.png" "$OUT/menu-$f/side-by-side.png" --labels "Mockup,Live" >/dev/null
+  line=$(grep -m1 '^Keys:' "$OUT/menu-$f/diff.md")
+  pass=$(echo "$line" | sed -E 's/Keys: ([0-9]+) PASS.*/\1/'); fail=$(echo "$line" | sed -E 's/.*\/ ([0-9]+) FAIL.*/\1/'); tot=$(echo "$line" | sed -E 's/.*of ([0-9]+)/\1/')
+  echo "| menu-$f | $pass | $fail | $tot |" >> "$SUMMARY"
+done
+cat "$SUMMARY"

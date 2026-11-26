@@ -39,6 +39,11 @@ public struct RunSummary: Equatable, Sendable {
     public let items: [ItemRunState]
     /// "Stop after current" ended the run early.
     public let stopped: Bool
+
+    public init(items: [ItemRunState], stopped: Bool) {
+        self.items = items
+        self.stopped = stopped
+    }
 }
 
 public enum RunEvent: Sendable, Equatable {

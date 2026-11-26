@@ -1,0 +1,61 @@
+import Testing
+import SwiftUI
+@testable import BumpbarUI
+
+/// Render each approved mockup frame from fixture state and compare measured rects with the mockup's spec.
+/// Output (live.png, live-rects.json, diff.md, mockup.png) goes to `BUMPBAR_FIDELITY_OUT/menu-<frame>/`.
+@MainActor
+@Suite(.serialized)
+struct FidelityTests {
+    /// Divergences accepted as unavoidable, per frame: key -> reason. Never widen the tolerance instead.
+    static let known: [String: [String: String]] = [:]
+
+    func check(_ frame: String, _ r: FrameResult) {
+        let allowed = Set((Self.known[frame] ?? [:]).keys)
+        let unexpected = r.failedKeys.subtracting(allowed)
+        #expect(unexpected.isEmpty, "menu-\(frame): failing keys \(unexpected.sorted())")
+        print("FIDELITY menu-\(frame) keys \(r.keysPassed) PASS / \(r.failedKeys.count) FAIL of \(r.totalKeys)")
+    }
+
+    @Test func populated() throws {
+        let r = try Fidelity.run(frame: "populated", view: PopoverView(state: Fixtures.populated()), width: 360, known: Self.known["populated"] ?? [:])
+        check("populated", r)
+    }
+    @Test func dark() throws {
+        let r = try Fidelity.run(frame: "dark", view: PopoverView(state: Fixtures.dark()), width: 360, dark: true, known: Self.known["dark"] ?? [:])
+        check("dark", r)
+    }
+    @Test func updating() throws {
+        let r = try Fidelity.run(frame: "updating", view: PopoverView(state: Fixtures.updating()), width: 360, known: Self.known["updating"] ?? [:])
+        check("updating", r)
+    }
+    @Test func empty() throws {
+        let r = try Fidelity.run(frame: "empty", view: PopoverView(state: Fixtures.empty()), width: 360, known: Self.known["empty"] ?? [:])
+        check("empty", r)
+    }
+    @Test func settings() throws {
+        let view = MockWindowChrome(title: "Bumpbar Settings") { SettingsView(model: Fixtures.settingsModel()) }.frame(width: 460)
+        let r = try Fidelity.run(frame: "settings", view: view, width: 460, known: Self.known["settings"] ?? [:])
+        check("settings", r)
+    }
+    @Test func log() throws {
+        let view = MockWindowChrome(title: "playwright: update failed", titleKeys: ["log-title"]) { LogView(content: Fixtures.logContent()) }.frame(width: 640)
+        let r = try Fidelity.run(frame: "log", view: view, width: 640, known: Self.known["log"] ?? [:])
+        check("log", r)
+    }
+    @Test func icons() throws {
+        let r = try Fidelity.run(frame: "icons", view: MenuBarIconGallery(), width: nil, known: Self.known["icons"] ?? [:])
+        check("icons", r)
+    }
+    @Test func password() throws {
+        let r = try Fidelity.run(frame: "password", view: PasswordPromptView(model: Fixtures.password()), width: 300, known: Self.known["password"] ?? [:])
+        check("password", r)
+    }
+    @Test func many() throws {
+        let r = try Fidelity.run(frame: "many", view: PopoverView(state: Fixtures.many()), width: 360, known: Self.known["many"] ?? [:])
+        check("many", r)
+        // Badge strip under frame 9 (37 and 99+): rendered for the side-by-side set, not part of the spec keys.
+        let (png, _) = try Fidelity.render(MenuBarBadgeDemo(), width: nil)
+        try png.write(to: Fidelity.outputRoot.appendingPathComponent("menu-many/badges-live.png"))
+    }
+}
