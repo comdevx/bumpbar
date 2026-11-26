@@ -11,10 +11,12 @@ import BumpbarCore
 struct WindowFitTests {
     static func settle() { for _ in 0..<8 { RunLoop.current.run(until: Date().addingTimeInterval(0.05)) } }
 
-    /// Runs the main run loop until `condition` holds (or 3 s pass); window resizing happens on later loop turns.
-    /// No display cycle runs in a test process, so layout is forced on every turn.
+    /// Runs the main run loop until `condition` holds (or 5 s pass); window resizing happens on later loop turns.
+    /// No display cycle runs in a test process, so layout is forced on every turn. 5 s, not 2 s: under a full
+    /// parallel `swift test` the panel shrink once missed a 2 s budget (flake 2026-11-27); a window that never
+    /// shrinks still fails, it just fails after 5 s.
     static func settle(_ window: NSWindow, until condition: () -> Bool) async {
-        let deadline = Date().addingTimeInterval(2)
+        let deadline = Date().addingTimeInterval(5)
         while !condition() && Date() < deadline {
             window.contentView?.layoutSubtreeIfNeeded(); window.displayIfNeeded()
             try? await Task.sleep(for: .milliseconds(20))

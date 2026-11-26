@@ -90,16 +90,28 @@ public final class AppServices {
         // QA window launches use their own defaults domain and a login item stand-in: nothing real is touched.
         let qaDefaults = qaOpen == nil ? nil : UserDefaults(suiteName: "com.local.bumpbar.qa-open")
         if let qaDefaults { qaDefaults.removePersistentDomain(forName: "com.local.bumpbar.qa-open") }
-        let persist = Self.persistsResults(arguments: arguments, environment: ProcessInfo.processInfo.environment)
-        model = AppModel(checker: SourceChecker(runner: runner), runner: updater,
-                         defaults: qaDefaults ?? .standard,
-                         notifier: notifier, resultsStore: persist ? resultsStore : nil, runStateStore: runStateStore,
-                         loginItem: qaOpen == nil ? ServiceLoginItem() : QALoginItem())
+        model = Self.makeModel(arguments: arguments, environment: ProcessInfo.processInfo.environment,
+                               checker: SourceChecker(runner: runner), runner: updater,
+                               defaults: qaDefaults ?? .standard, notifier: notifier, resultsStore: resultsStore,
+                               runStateStore: runStateStore,
+                               loginItem: qaOpen == nil ? ServiceLoginItem() : QALoginItem())
         if qaOpen == nil { model.restoreAtLaunch() }
         model.confirmQuitDuringRun = { Self.confirmQuit() }
         model.beforeTerminate = { [broker] in broker.wipe() }
         model.terminateApp = { NSApp.terminate(nil) }
         notifier.onClick = { StatusItemPopover.open() }
+    }
+
+    /// Builds the app model; the single place that decides whether it gets the real results store. QA and demo
+    /// launches get none, so they can never write last-results.json.
+    static func makeModel(arguments: [String], environment: [String: String],
+                          checker: any Checking, runner: any Updating, defaults: UserDefaults,
+                          notifier: (any Notifying)?, resultsStore: ResultsStore, runStateStore: RunStateStore?,
+                          loginItem: (any LoginItemControlling)?) -> AppModel {
+        let persist = persistsResults(arguments: arguments, environment: environment)
+        return AppModel(checker: checker, runner: runner, defaults: defaults,
+                        notifier: notifier, resultsStore: persist ? resultsStore : nil, runStateStore: runStateStore,
+                        loginItem: loginItem)
     }
 
     /// QA (`--qa-password-check`, `--qa-open`) and demo (`BUMPBAR_DEMO_ITEMS`) launches must never overwrite the real

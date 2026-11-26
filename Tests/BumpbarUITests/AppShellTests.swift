@@ -318,6 +318,55 @@ struct ResultsPersistenceModeTests {
     }
 }
 
+/// The wiring itself: the model `AppServices` builds must get the real store on a normal launch and none on QA/demo
+/// launches (the predicate test above cannot see a call site that ignores it).
+@MainActor
+@Suite("Results store wiring by launch mode")
+struct ResultsStoreWiringTests {
+    func build(_ arguments: [String], _ environment: [String: String], dir: URL) -> AppModel {
+        AppServices.makeModel(arguments: arguments, environment: environment,
+                              checker: StubChecker([target(.npm, [item(.npm, "a", "1.0.0", "1.1.0")])]), runner: StubUpdater(),
+                              defaults: isolatedDefaults(), notifier: nil, resultsStore: ResultsStore(directory: dir),
+                              runStateStore: nil, loginItem: nil)
+    }
+    func tempDir() -> URL {
+        FileManager.default.temporaryDirectory.appendingPathComponent("bumpbar-wiring-\(UUID().uuidString)")
+    }
+    func written(_ dir: URL) -> Bool { FileManager.default.fileExists(atPath: dir.appendingPathComponent("last-results.json").path) }
+
+    @Test func normalLaunchWritesResultsToTheRealStore() async {
+        let dir = tempDir(); defer { try? FileManager.default.removeItem(at: dir) }
+        let m = build(["/x/Bumpbar"], [:], dir: dir)
+        await m.checkNow()
+        #expect(written(dir))
+        #expect(ResultsStore(directory: dir).load()?.results.first?.items.first?.name == "a")
+    }
+
+    @Test func qaPasswordCheckWritesNothing() async {
+        let dir = tempDir(); defer { try? FileManager.default.removeItem(at: dir) }
+        let m = build(["/x/Bumpbar", "--qa-password-check"], [:], dir: dir)
+        await m.checkNow()
+        await m.updateAll()
+        #expect(!written(dir))
+    }
+
+    @Test func qaOpenWritesNothing() async {
+        let dir = tempDir(); defer { try? FileManager.default.removeItem(at: dir) }
+        let m = build(["/x/Bumpbar", "--qa-open", "settings"], [:], dir: dir)
+        await m.checkNow()
+        await m.updateAll()
+        #expect(!written(dir))
+    }
+
+    @Test func demoItemsWriteNothing() async {
+        let dir = tempDir(); defer { try? FileManager.default.removeItem(at: dir) }
+        let m = build(["/x/Bumpbar"], ["BUMPBAR_DEMO_ITEMS": "40"], dir: dir)
+        await m.checkNow()
+        await m.updateAll()
+        #expect(!written(dir))
+    }
+}
+
 /// `--qa-open` is a QA-only hook: it must trigger on an exact flag plus a known target only, and QA launches must
 /// never persist results.
 @Suite("QA open hook")

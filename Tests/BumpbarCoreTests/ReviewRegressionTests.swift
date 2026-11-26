@@ -227,15 +227,15 @@ struct BrokerReviewTests {
     }
 
     @Test func F2_aWrongPasswordIsZeroedInPlaceWhenDropped() async throws {
-        let b = try newBroker(ScriptedPrompter(["FAKE-wrong-one", "FAKE-wrong-two"]))
+        let b = try newBroker(ScriptedPrompter(["FAKE-wrong-long-answer", "FAKE-w2"]))
         defer { b.wipe() }
         b.beginRunningItem("A")
         _ = await b.handleRequest(pid: 1, prompt: "P")
         let live = b.ownedPasswordBuffer
         // Retry from the same sudo: the old answer is dropped and replaced in the same buffer.
         _ = await b.handleRequest(pid: 1, prompt: "P")
-        #expect(Array(live.prefix(14)) == Array("FAKE-wrong-two".utf8))
-        #expect(!live.dropFirst(14).contains { $0 != 0 }, "no remains of the first answer")
+        #expect(Array(live.prefix(7)) == Array("FAKE-w2".utf8))
+        #expect(!live.dropFirst(7).contains { $0 != 0 }, "no remains of the first answer")
     }
 
     @Test func F2_tooManyWrongZeroesTheBuffer() async throws {
@@ -268,6 +268,16 @@ struct BrokerReviewTests {
         b.beginRunningItem("A")
         for _ in 1...3 { _ = await b.handleRequest(pid: 7, prompt: "P") }
         #expect(b.endItem(success: false, stderr: "Sorry, try again.\nsudo: 3 incorrect password attempts\n") == .tooManyWrong)
+        #expect(b.passwordState == .failed)
+        #expect(!b.hasCachedPassword)
+    }
+
+    @Test func F3_singularSudoMessageCountsWithOneTry() async throws {
+        let b = try newBroker(ScriptedPrompter(["w1"]), maxTries: 1)
+        defer { b.wipe() }
+        b.beginRunningItem("A")
+        _ = await b.handleRequest(pid: 7, prompt: "P")
+        #expect(b.endItem(success: false, stderr: "sudo: 1 incorrect password attempt\n") == .tooManyWrong)
         #expect(b.passwordState == .failed)
         #expect(!b.hasCachedPassword)
     }
