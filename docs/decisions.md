@@ -27,3 +27,8 @@
 - Decision: run `sudo -A /opt/homebrew/bin/mas update <adamID>` with the askpass helper; verify afterwards (outdated + duplicate copies).
 - Why: plain `mas update` ignores SUDO_ASKPASS and needs a terminal; under `sudo -A` the helper is used. Spike also showed the App Store installer may write a second copy (`/Applications/App.app` for Outline), so success is checked, not assumed.
 - Rejected: pseudo-terminal wrapper around mas — more moving parts, not needed.
+
+## D-007: Keep non-greedy Homebrew check; auto-updating casks are not listed (2026-11-26)
+- Decision: keep `brew outdated` without `--greedy`; casks marked `auto_updates` are not shown even if behind.
+- Why: owner choice after seeing the data: of 37 greedy results on this Mac, 26 were deleted apps and several had already updated themselves; only flutter (and maybe Android Studio) were really behind.
+- Rejected: greedy plus real-version comparison (app Info.plist / pkg receipt) — owner preferred the simple rule; greedy for all — false positives (Cursor, Ghostty, Lens).
