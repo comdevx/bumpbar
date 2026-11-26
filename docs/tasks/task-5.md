@@ -15,6 +15,7 @@
 - [ ] Daily check fires at the set time; missed run checked on wake
 - [ ] Notification posted only when new items appear
 - [ ] Last results restored after relaunch
+- [ ] Single app instance: a second launch exits and focuses the first (abuse-table row moved from task 3)
 - [ ] E2E: tiny npm global installed at an old version, updated from the app, version checked, then uninstalled
 - [ ] E2E password flow with the owner present; logs contain no password
 
