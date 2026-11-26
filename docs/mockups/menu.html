@@ -1,0 +1,695 @@
+<!doctype html>
+<!--
+  Bumpbar mockup: native macOS menu bar app (SwiftUI MenuBarExtra, .window style).
+  New project, no existing code. Styling mirrors macOS 26 system metrics:
+  - font: SF Pro (-apple-system), body 13px, secondary 11px
+  - popover width 360pt, corner radius 12, material background (light + dark)
+  - SF Symbols drawn as inline SVG stand-ins: arrow.down.circle, arrow.clockwise, gearshape
+  Frames (one per state to verify):
+    frame: #f-populated .pop       populated list, light
+    frame: #f-dark .pop            populated list, dark (system appearance)
+    frame: #f-updating .pop        update running + one failure
+    frame: #f-empty .pop           everything up to date
+    frame: #f-settings .win        settings window (language default English)
+    frame: #f-icons .bars          menu bar icon states
+    frame: #f-log .win             log window opened by "View log"
+    frame: #f-password .alert      sudo password prompt (askpass helper)
+    frame: #f-many .pop            37 updates: filter, collapsed groups, show more
+  Data below is the real state of this Mac on 2026-11-26 after `brew upgrade`.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bumpbar mockup</title>
+<style>
+  :root {
+    --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+    --accent: #0a84ff;
+    --orange: #ff9f0a;
+    --red: #ff453a;
+    --green: #30d158;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 32px; font-family: var(--font);
+    background: #2b2f36; color: #e8e8e8;
+  }
+  h1 { font-size: 18px; margin: 0 0 6px; }
+  .note { font-size: 12px; color: #a8adb5; margin: 0 0 24px; max-width: 900px; line-height: 1.5; }
+  .gallery { display: flex; flex-wrap: wrap; gap: 40px; align-items: flex-start; }
+  .state h2 { font-size: 13px; font-weight: 600; margin: 0 0 4px; color: #fff; }
+  .state p { font-size: 11px; color: #a8adb5; margin: 0 0 10px; max-width: 360px; }
+
+  /* ---------- popover (the frame) ---------- */
+  .pop {
+    --bg: rgba(242, 242, 245, 0.96);
+    --fg: #1d1d1f;
+    --fg2: #6e6e73;
+    --sep: rgba(0, 0, 0, 0.10);
+    --row-hover: rgba(0, 0, 0, 0.05);
+    --btn-bg: rgba(0, 0, 0, 0.06);
+    --chip-bg: rgba(0, 0, 0, 0.06);
+    width: 360px; border-radius: 12px; overflow: hidden;
+    background: var(--bg); color: var(--fg);
+    font-size: 13px; line-height: 1.3;
+    box-shadow: 0 0 0 0.5px rgba(0,0,0,.25), 0 12px 40px rgba(0,0,0,.35);
+  }
+  .pop.dark {
+    --bg: rgba(40, 40, 44, 0.96);
+    --fg: #f5f5f7;
+    --fg2: #98989d;
+    --sep: rgba(255, 255, 255, 0.10);
+    --row-hover: rgba(255, 255, 255, 0.06);
+    --btn-bg: rgba(255, 255, 255, 0.10);
+    --chip-bg: rgba(255, 255, 255, 0.10);
+    box-shadow: 0 0 0 0.5px rgba(255,255,255,.18), 0 12px 40px rgba(0,0,0,.5);
+  }
+
+  .hdr { display: flex; align-items: center; gap: 8px; padding: 12px 12px 10px 14px; }
+  .hdr-text { flex: 1; min-width: 0; }
+  .hdr-title { font-size: 13px; font-weight: 600; }
+  .hdr-sub { font-size: 11px; color: var(--fg2); margin-top: 1px; }
+  .icon-btn {
+    width: 26px; height: 26px; border-radius: 6px; border: 0; background: transparent;
+    display: grid; place-items: center; color: var(--fg2); cursor: default;
+  }
+  .icon-btn:hover { background: var(--row-hover); }
+  .icon-btn svg { width: 15px; height: 15px; }
+  .spin { animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .list { max-height: 1000px; overflow-y: auto; border-top: 0.5px solid var(--sep); } /* real app: up to ~75% of screen height, then scrolls */
+  .group { padding: 4px 0 6px; border-bottom: 0.5px solid var(--sep); }
+  .group:last-child { border-bottom: 0; }
+  .ghdr { display: flex; align-items: center; gap: 6px; padding: 8px 12px 4px 14px; }
+  .gname { font-size: 11px; font-weight: 600; color: var(--fg2); }
+  .gcount {
+    font-size: 10px; font-weight: 600; color: var(--fg2); background: var(--chip-bg);
+    border-radius: 8px; padding: 1px 6px;
+  }
+  .gspacer { flex: 1; }
+  .link-btn {
+    font: inherit; font-size: 11px; font-weight: 500; color: var(--accent);
+    background: transparent; border: 0; padding: 2px 4px; border-radius: 4px; cursor: default;
+  }
+  .link-btn:hover { background: var(--row-hover); }
+
+  .row { display: flex; align-items: center; gap: 8px; padding: 5px 12px 5px 14px; min-height: 36px; }
+  .row:hover { background: var(--row-hover); }
+  .rtext { flex: 1; min-width: 0; }
+  .rname { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 6px; }
+  .rver { font-size: 11px; color: var(--fg2); font-variant-numeric: tabular-nums; margin-top: 1px; }
+  .rver .to { color: var(--fg); }
+  .tag {
+    font-size: 9.5px; font-weight: 700; letter-spacing: .03em; border-radius: 4px; padding: 1px 4px;
+    color: var(--orange); background: rgba(255, 159, 10, 0.16); text-transform: uppercase;
+  }
+  .tag.sec { color: var(--red); background: rgba(255, 69, 58, 0.14); }
+  .tag.lock { color: var(--fg2); background: var(--chip-bg); display: inline-flex; align-items: center; gap: 2px; text-transform: none; font-weight: 600; letter-spacing: 0; }
+  .tag.lock svg { width: 9px; height: 9px; }
+  .btn {
+    font: inherit; font-size: 12px; font-weight: 500; color: var(--fg);
+    background: var(--btn-bg); border: 0; border-radius: 6px; padding: 3px 10px; cursor: default;
+    white-space: nowrap;
+  }
+  .btn.ghost { background: transparent; color: var(--fg2); padding: 3px 6px; }
+  .btn.ghost:hover { background: var(--row-hover); }
+  .status { font-size: 11px; color: var(--fg2); display: flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .status svg { width: 12px; height: 12px; }
+  .status.ok { color: var(--green); }
+  .status.fail { color: var(--red); }
+
+  .ftr { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-top: 0.5px solid var(--sep); }
+  .primary {
+    font: inherit; font-size: 13px; font-weight: 500; color: #fff; background: var(--accent);
+    border: 0; border-radius: 6px; padding: 4px 12px; cursor: default;
+  }
+  .primary[disabled] { opacity: .45; }
+  .fspacer { flex: 1; }
+  .fnote { font-size: 11px; color: var(--fg2); }
+
+  .empty { padding: 36px 20px 32px; text-align: center; }
+  .empty svg { width: 34px; height: 34px; color: var(--green); }
+  .empty-title { font-size: 13px; font-weight: 600; margin-top: 10px; }
+  .empty-sub { font-size: 11px; color: var(--fg2); margin-top: 3px; }
+
+  .log {
+    margin: 2px 12px 8px 14px; padding: 6px 8px; border-radius: 6px; background: var(--chip-bg);
+    font: 10.5px/1.4 ui-monospace, "SF Mono", Menlo, monospace; color: var(--fg2); white-space: pre-wrap;
+  }
+
+  /* ---------- menu bar strip (icon states) ---------- */
+  .bar {
+    width: 360px; height: 24px; border-radius: 6px; padding: 0 10px;
+    display: flex; align-items: center; justify-content: flex-end; gap: 18px;
+    background: rgba(246, 246, 246, 0.92); color: #1d1d1f; font-size: 13px;
+  }
+  .bar.dark { background: rgba(30, 30, 32, 0.92); color: #f5f5f7; }
+  .mb { display: inline-flex; align-items: center; gap: 3px; height: 22px; padding: 0 6px; border-radius: 4px; }
+  .mb svg { width: 16px; height: 16px; }
+  .mb .count { font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .mb.active { background: rgba(0,0,0,.12); }
+  .bar.dark .mb.active { background: rgba(255,255,255,.18); }
+  .mb.dim { opacity: .55; }
+  .mb-cap { font-size: 10px; color: #a8adb5; text-align: center; margin-top: 4px; }
+  .bars { display: grid; gap: 14px; }
+  .bar-row { display: flex; gap: 14px; }
+  .bar-cell { display: flex; flex-direction: column; align-items: center; }
+  .bar-cell .bar { width: 80px; justify-content: center; }
+
+  /* ---------- page language switch (mockup only, not part of the app) ---------- */
+  .langbar { display: flex; gap: 6px; align-items: center; margin: 0 0 22px; font-size: 12px; color: #a8adb5; }
+  .langbar button {
+    font: inherit; color: #e8e8e8; background: #3a3f48; border: 0; border-radius: 6px; padding: 4px 10px; cursor: pointer;
+  }
+  .langbar button.on { background: var(--accent); color: #fff; }
+
+  /* ---------- settings window ---------- */
+  .win {
+    width: 460px; border-radius: 10px; overflow: hidden; background: #ececec; color: #1d1d1f;
+    font-size: 13px; box-shadow: 0 0 0 0.5px rgba(0,0,0,.3), 0 18px 50px rgba(0,0,0,.45);
+  }
+  .win-bar { height: 28px; display: flex; align-items: center; padding: 0 10px; position: relative; }
+  .lights { display: flex; gap: 8px; }
+  .lights i { width: 12px; height: 12px; border-radius: 50%; display: block; }
+  .lights i:nth-child(1) { background: #ff5f57; } .lights i:nth-child(2) { background: #febc2e; } .lights i:nth-child(3) { background: #28c840; }
+  .win-title { position: absolute; left: 0; right: 0; text-align: center; font-size: 13px; font-weight: 600; color: #4a4a4f; pointer-events: none; }
+  .form { padding: 6px 20px 20px; }
+  .fsec { margin-top: 14px; }
+  .fsec-title { font-size: 11px; font-weight: 600; color: #6e6e73; margin: 0 0 6px 4px; }
+  .fbox { background: #fff; border-radius: 8px; box-shadow: 0 0 0 0.5px rgba(0,0,0,.08); }
+  .frow { display: flex; align-items: center; gap: 10px; padding: 8px 12px; min-height: 36px; border-bottom: 0.5px solid rgba(0,0,0,.08); }
+  .frow:last-child { border-bottom: 0; }
+  .flabel { flex: 1; }
+  .fhint { font-size: 11px; color: #6e6e73; margin-top: 1px; }
+  .select {
+    font: inherit; font-size: 13px; background: #fff; border-radius: 5px; padding: 2px 22px 2px 8px; position: relative;
+    box-shadow: 0 0 0 0.5px rgba(0,0,0,.2), 0 1px 1px rgba(0,0,0,.06); white-space: nowrap;
+  }
+  .select::after { content: "⌃⌄"; position: absolute; right: 6px; top: 50%; transform: translateY(-50%); font-size: 8px; line-height: 6px; width: 6px; word-break: break-all; color: #555; }
+  .toggle { width: 32px; height: 18px; border-radius: 9px; background: #d1d1d6; position: relative; flex: none; }
+  .toggle::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+  .toggle.on { background: var(--accent); }
+  .toggle.on::after { left: 16px; }
+  .fpath { font-size: 11px; color: #6e6e73; font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+
+  /* ---------- log window (View log) ---------- */
+  .logwin { width: 640px; }
+  .logwin .win-title { font-weight: 600; }
+  .lmeta { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; padding: 10px 16px 10px; font-size: 12px; border-bottom: 0.5px solid rgba(0,0,0,.1); }
+  .lmeta dt { color: #6e6e73; }
+  .lmeta dd { margin: 0; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 11.5px; }
+  .lmeta .bad { color: #d70015; font-weight: 600; font-family: var(--font); }
+  .lbody {
+    height: 300px; overflow: auto; margin: 0; padding: 10px 16px; background: #fff;
+    font: 11px/1.5 ui-monospace, "SF Mono", Menlo, monospace; color: #1d1d1f; white-space: pre-wrap; word-break: break-all;
+  }
+  .lbody .cmd { color: #6e6e73; }
+  .lbody .err { color: #d70015; }
+  .lbody .hl { background: rgba(255, 214, 10, .35); }
+  .lfind { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-bottom: 0.5px solid rgba(0,0,0,.1); }
+  .lfind .search { flex: 1; background: #fff; border-radius: 6px; padding: 3px 8px; font-size: 12px; color: #6e6e73; box-shadow: 0 0 0 0.5px rgba(0,0,0,.2); }
+  .lfind .chk { font-size: 12px; display: flex; align-items: center; gap: 5px; }
+  .lfind .box { width: 13px; height: 13px; border-radius: 3px; background: var(--accent); display: inline-grid; place-items: center; color: #fff; font-size: 9px; }
+  .lfind .box.off { background: #fff; box-shadow: 0 0 0 0.5px rgba(0,0,0,.35); }
+  .lfoot { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-top: 0.5px solid rgba(0,0,0,.1); }
+  .lfoot .btn { background: #fff; box-shadow: 0 0 0 0.5px rgba(0,0,0,.2), 0 1px 1px rgba(0,0,0,.06); }
+
+  /* ---------- password dialog (askpass helper) ---------- */
+  .alert {
+    width: 300px; border-radius: 14px; background: rgba(236,236,236,.98); color: #1d1d1f; text-align: center;
+    padding: 20px 16px 16px; box-shadow: 0 0 0 0.5px rgba(0,0,0,.25), 0 20px 60px rgba(0,0,0,.5); font-size: 13px;
+  }
+  .alert-icon { width: 56px; height: 56px; margin: 0 auto 10px; border-radius: 13px; background: linear-gradient(#5aa9ff,#0a63d6); display: grid; place-items: center; color: #fff; position: relative; }
+  .alert-icon svg { width: 30px; height: 30px; }
+  .alert-icon .lk { position: absolute; right: -6px; bottom: -6px; width: 24px; height: 24px; border-radius: 50%; background: #fff; color: #1d1d1f; display: grid; place-items: center; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+  .alert-icon .lk svg { width: 13px; height: 13px; }
+  .alert-title { font-weight: 700; font-size: 13px; margin-bottom: 6px; }
+  .alert-text { font-size: 11px; color: #4a4a4f; line-height: 1.4; margin-bottom: 12px; }
+  .alert-field { background: #fff; border-radius: 6px; padding: 5px 8px; text-align: left; font-size: 13px; color: #1d1d1f; box-shadow: 0 0 0 3px rgba(10,132,255,.45), 0 0 0 0.5px rgba(0,0,0,.2); margin-bottom: 6px; letter-spacing: 2px; }
+  .alert-user { font-size: 11px; color: #6e6e73; text-align: left; margin-bottom: 14px; }
+  .alert-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .alert-btns .b { border-radius: 7px; padding: 5px 0; font-size: 13px; font-weight: 500; background: rgba(0,0,0,.08); }
+  .alert-btns .b.def { background: var(--accent); color: #fff; }
+
+  /* ---------- many updates: filter, collapsible groups, show-more ---------- */
+  .filter { margin: 0 12px 8px 14px; background: var(--btn-bg); border-radius: 6px; padding: 4px 8px; font-size: 12px; color: var(--fg2); display: flex; align-items: center; gap: 6px; }
+  .filter svg { width: 11px; height: 11px; }
+  .chev { width: 10px; height: 10px; color: var(--fg2); flex: none; transition: transform .15s; }
+  .chev.open { transform: rotate(90deg); }
+  .group.collapsed { padding-bottom: 4px; }
+  .more { display: flex; align-items: center; gap: 6px; padding: 6px 12px 6px 14px; font-size: 12px; color: var(--accent); }
+  .more .sub { color: var(--fg2); }
+  .more.major { color: var(--fg2); }
+  .badge-demo { display: flex; gap: 14px; margin-top: 10px; }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="i-down" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 4.6v6M5.4 8.4 8 11l2.6-2.6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.46-3.54M13 2.8v2.9h-2.9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 1.8v1.8M8 12.4v1.8M1.8 8h1.8M12.4 8h1.8M3.6 3.6l1.3 1.3M11.1 11.1l1.3 1.3M3.6 12.4l1.3-1.3M11.1 4.9l1.3-1.3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
+    <symbol id="i-check" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="m5.2 8.2 1.9 1.9 3.8-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-x" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="m5.8 5.8 4.4 4.4M10.2 5.8l-4.4 4.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 16 16"><rect x="3.2" y="7" width="9.6" height="7" rx="1.6" fill="currentColor"/><path d="M5.3 7V5.2a2.7 2.7 0 0 1 5.4 0V7" fill="none" stroke="currentColor" stroke-width="1.5"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 16 16"><path d="m6 3.5 4.5 4.5L6 12.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m10.4 10.4 3.4 3.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-spin" viewBox="0 0 16 16"><path d="M8 1.8a6.2 6.2 0 1 0 6.2 6.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  </defs>
+</svg>
+
+<h1>Bumpbar: mockup</h1>
+<p class="note">macOS menu bar app (SwiftUI). The number next to the icon is the count of available updates. Checks once a day; you can also check manually. Major-version items and macOS updates have no Update button: they offer “Copy command” or “Open Software Update” instead. “Update all” runs only the safe items. Data comes from this Mac after brew upgrade; the npm list is cut to 5 examples, and the failure in 3 and 6, the ZeroTier row and the App Store items are illustrations (mas is not installed yet).</p>
+
+<div class="gallery">
+
+  <!-- ============ 1. populated, light ============ -->
+  <section class="state" id="f-populated">
+    <h2>1. Updates available (light)</h2>
+    <p>Click the menu bar icon to open this window. Items are grouped by source.</p>
+    <div class="pop" data-m="pop">
+      <div class="hdr" data-m="hdr">
+        <div class="hdr-text">
+          <div class="hdr-title" data-m="title">14 updates available</div>
+          <div class="hdr-sub" data-m="subtitle">Last checked today 09:00 · next tomorrow 09:00</div>
+        </div>
+        <button class="icon-btn" title="Check now" data-m="refresh"><svg><use href="#i-refresh"/></svg></button>
+        <button class="icon-btn" title="Settings" data-m="settings"><svg><use href="#i-gear"/></svg></button>
+      </div>
+
+      <div class="list" data-m="list">
+        <div class="group" data-m="group">
+          <div class="ghdr" data-m="group-hdr">
+            <span class="gname" data-m="group-name">Homebrew</span><span class="gcount" data-m="group-count">2</span>
+            <span class="gspacer"></span>
+            <button class="link-btn" data-m="group-update">Update group</button>
+          </div>
+          <div class="row" data-m="row">
+            <div class="rtext">
+              <div class="rname" data-m="row-name">flutter</div>
+              <div class="rver" data-m="row-ver">3.29.3 → <span class="to">3.50.1</span></div>
+            </div>
+            <button class="btn" data-m="row-update">Update</button>
+          </div>
+          <div class="row" data-m="row-password">
+            <div class="rtext">
+              <div class="rname">ZeroTier One <span class="tag lock" data-m="tag-lock"><svg><use href="#i-lock"/></svg>password</span></div>
+              <div class="rver">1.16.1 → <span class="to">1.16.2</span></div>
+            </div>
+            <button class="btn">Update</button>
+          </div>
+        </div>
+
+        <div class="group" data-m="group-appstore">
+          <div class="ghdr">
+            <span class="gname">App Store</span><span class="gcount">2</span>
+            <span class="gspacer"></span>
+            <button class="link-btn" data-m="open-appstore">Open App Store</button>
+          </div>
+          <div class="row">
+            <div class="rtext"><div class="rname">Telegram <span class="tag lock"><svg><use href="#i-lock"/></svg>password</span></div><div class="rver">12.1 → <span class="to">12.2</span></div></div>
+            <button class="btn">Update</button>
+          </div>
+          <div class="row">
+            <div class="rtext"><div class="rname">Magnet <span class="tag lock"><svg><use href="#i-lock"/></svg>password</span></div><div class="rver">2.16.0 → <span class="to">2.17.0</span></div></div>
+            <button class="btn">Update</button>
+          </div>
+        </div>
+
+        <div class="group">
+          <div class="ghdr">
+            <span class="gname">npm global</span><span class="gcount">5</span>
+            <span class="gspacer"></span>
+            <button class="link-btn">Update group</button>
+          </div>
+          <div class="row">
+            <div class="rtext"><div class="rname">@playwright/mcp</div><div class="rver">0.0.64 → <span class="to">0.0.86</span></div></div>
+            <button class="btn">Update</button>
+          </div>
+          <div class="row">
+            <div class="rtext"><div class="rname">firebase-tools</div><div class="rver">15.13.0 → <span class="to">15.37.0</span></div></div>
+            <button class="btn">Update</button>
+          </div>
+          <div class="row">
+            <div class="rtext"><div class="rname">playwright</div><div class="rver">1.58.2 → <span class="to">1.65.1</span></div></div>
+            <button class="btn">Update</button>
+          </div>
+          <div class="row" data-m="row-major">
+            <div class="rtext">
+              <div class="rname">npm <span class="tag" data-m="tag-major">major</span></div>
+              <div class="rver">11.20.0 → <span class="to">12.2.3</span></div>
+            </div>
+            <button class="btn ghost" data-m="row-copy">Copy command</button>
+          </div>
+          <div class="row">
+            <div class="rtext"><div class="rname">@nestjs/cli <span class="tag">major</span></div><div class="rver">9.1.8 → <span class="to">12.0.15</span></div></div>
+            <button class="btn ghost">Copy command</button>
+          </div>
+        </div>
+
+        <div class="group">
+          <div class="ghdr">
+            <span class="gname">pnpm global</span><span class="gcount">1</span>
+            <span class="gspacer"></span>
+          </div>
+          <div class="row">
+            <div class="rtext"><div class="rname">pnpm <span class="tag">major</span></div><div class="rver">9.11.0 → <span class="to">12.23.0</span></div></div>
+            <button class="btn ghost">Copy command</button>
+          </div>
+        </div>
+
+        <div class="group">
+          <div class="ghdr">
+            <span class="gname">Rust / uv</span><span class="gcount">2</span>
+            <span class="gspacer"></span>
+            <button class="link-btn">Update group</button>
+          </div>
+          <div class="row">
+            <div class="rtext"><div class="rname">Rust stable toolchain</div><div class="rver">1.94.0 → <span class="to">1.100.0</span></div></div>
+            <button class="btn">Update</button>
+          </div>
+          <div class="row">
+            <div class="rtext"><div class="rname">rustup</div><div class="rver">1.29.0 → <span class="to">1.29.3</span></div></div>
+            <button class="btn">Update</button>
+          </div>
+        </div>
+
+        <div class="group">
+          <div class="ghdr">
+            <span class="gname">macOS</span><span class="gcount">2</span>
+            <span class="gspacer"></span>
+          </div>
+          <div class="row" data-m="row-macos">
+            <div class="rtext">
+              <div class="rname">macOS Tahoe 26.7.3 <span class="tag sec">restart</span></div>
+              <div class="rver">26.6.2 → <span class="to">26.7.3</span> · <span>+ Safari 27.2</span></div>
+            </div>
+            <button class="btn ghost" data-m="row-open-su">Open Software Update</button>
+          </div>
+          <div class="row">
+            <div class="rtext">
+              <div class="rname">macOS 27.2.1 <span class="tag">major</span></div>
+              <div class="rver">26.6.2 → <span class="to">27.2.1</span> · 10.7 GB</div>
+            </div>
+            <button class="btn ghost">Open Software Update</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="ftr" data-m="footer">
+        <button class="primary" data-m="update-all">Update all (9)</button>
+        <span class="fnote" data-m="footer-note">3 ask for password · 5 skipped</span>
+        <span class="fspacer"></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 2. populated, dark ============ -->
+  <section class="state" id="f-dark">
+    <h2>2. Updates available (dark)</h2>
+    <p>Colors follow the system appearance. Shortened to 2 groups.</p>
+    <div class="pop dark">
+      <div class="hdr">
+        <div class="hdr-text">
+          <div class="hdr-title">14 updates available</div>
+          <div class="hdr-sub">Last checked today 09:00 · next tomorrow 09:00</div>
+        </div>
+        <button class="icon-btn"><svg><use href="#i-refresh"/></svg></button>
+        <button class="icon-btn"><svg><use href="#i-gear"/></svg></button>
+      </div>
+      <div class="list">
+        <div class="group">
+          <div class="ghdr"><span class="gname">Homebrew</span><span class="gcount">1</span><span class="gspacer"></span><button class="link-btn">Update group</button></div>
+          <div class="row"><div class="rtext"><div class="rname">flutter</div><div class="rver">3.29.3 → <span class="to">3.50.1</span></div></div><button class="btn">Update</button></div>
+        </div>
+        <div class="group">
+          <div class="ghdr"><span class="gname">macOS</span><span class="gcount">2</span><span class="gspacer"></span></div>
+          <div class="row"><div class="rtext"><div class="rname">macOS Tahoe 26.7.3 <span class="tag sec">restart</span></div><div class="rver">26.6.2 → <span class="to">26.7.3</span> · <span>+ Safari 27.2</span></div></div><button class="btn ghost">Open Software Update</button></div>
+          <div class="row"><div class="rtext"><div class="rname">macOS 27.2.1 <span class="tag">major</span></div><div class="rver">26.6.2 → <span class="to">27.2.1</span> · 10.7 GB</div></div><button class="btn ghost">Open Software Update</button></div>
+        </div>
+      </div>
+      <div class="ftr"><button class="primary">Update all (9)</button><span class="fnote">3 ask for password · 5 skipped</span><span class="fspacer"></span></div>
+    </div>
+  </section>
+
+  <!-- ============ 3. updating + failure ============ -->
+  <section class="state" id="f-updating">
+    <h2>3. Updating / one failure</h2>
+    <p>Items update one at a time. A failure shows the log tail inline; “View log” opens the full file.</p>
+    <div class="pop" data-m="pop">
+      <div class="hdr">
+        <div class="hdr-text">
+          <div class="hdr-title" data-m="title">Updating 2 of 9</div>
+          <div class="hdr-sub">You can close this window; updates keep running</div>
+        </div>
+        <button class="icon-btn" disabled><svg class="spin"><use href="#i-spin"/></svg></button>
+        <button class="icon-btn"><svg><use href="#i-gear"/></svg></button>
+      </div>
+      <div class="list">
+        <div class="group">
+          <div class="ghdr"><span class="gname">Homebrew</span><span class="gcount">1</span><span class="gspacer"></span></div>
+          <div class="row">
+            <div class="rtext"><div class="rname">flutter</div><div class="rver">3.29.3 → <span class="to">3.50.1</span></div></div>
+            <span class="status ok" data-m="status-ok"><svg><use href="#i-check"/></svg><span>Done</span></span>
+          </div>
+        </div>
+        <div class="group">
+          <div class="ghdr"><span class="gname">npm global</span><span class="gcount">3</span><span class="gspacer"></span></div>
+          <div class="row">
+            <div class="rtext"><div class="rname">@playwright/mcp</div><div class="rver">0.0.64 → <span class="to">0.0.86</span></div></div>
+            <span class="status" data-m="status-running"><svg class="spin"><use href="#i-spin"/></svg><span>Updating</span></span>
+          </div>
+          <div class="row">
+            <div class="rtext"><div class="rname">firebase-tools</div><div class="rver">15.13.0 → <span class="to">15.37.0</span></div></div>
+            <span class="status" data-m="status-queued">Queued</span>
+          </div>
+          <div class="row">
+            <div class="rtext"><div class="rname">playwright</div><div class="rver">1.58.2 → <span class="to">1.65.1</span></div></div>
+            <span class="status fail" data-m="status-fail"><svg><use href="#i-x"/></svg><span>Failed</span></span>
+            <button class="btn ghost" data-m="row-log">View log</button>
+          </div>
+          <div class="log" data-m="log-tail">npm error code EACCES
+npm error syscall rename
+npm error path /opt/homebrew/lib/node_modules/playwright</div>
+        </div>
+        <div class="group">
+          <div class="ghdr"><span class="gname">Rust / uv</span><span class="gcount">2</span><span class="gspacer"></span></div>
+          <div class="row"><div class="rtext"><div class="rname">Rust stable toolchain</div><div class="rver">1.94.0 → <span class="to">1.100.0</span></div></div><span class="status">Queued</span></div>
+          <div class="row"><div class="rtext"><div class="rname">rustup</div><div class="rver">1.29.0 → <span class="to">1.29.3</span></div></div><span class="status">Queued</span></div>
+        </div>
+        <div class="group">
+          <div class="ghdr"><span class="gname">Needs password (runs last)</span><span class="gcount">3</span><span class="gspacer"></span></div>
+          <div class="row"><div class="rtext"><div class="rname">ZeroTier One <span class="tag lock"><svg><use href="#i-lock"/></svg>password</span></div><div class="rver">Homebrew · 1.16.1 → <span class="to">1.16.2</span></div></div><span class="status">Queued</span></div>
+          <div class="row"><div class="rtext"><div class="rname">Telegram <span class="tag lock"><svg><use href="#i-lock"/></svg>password</span></div><div class="rver">App Store · 12.1 → <span class="to">12.2</span></div></div><span class="status">Queued</span></div>
+          <div class="row" data-m="row-skipped"><div class="rtext"><div class="rname">Magnet <span class="tag lock"><svg><use href="#i-lock"/></svg>password</span></div><div class="rver">App Store · 2.16.0 → <span class="to">2.17.0</span></div></div><span class="status" data-m="status-skipped">Skipped</span></div>
+        </div>
+      </div>
+      <div class="ftr">
+        <button class="btn" data-m="cancel">Stop after current</button>
+        <span class="fspacer"></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 4. empty ============ -->
+  <section class="state" id="f-empty">
+    <h2>4. Everything up to date</h2>
+    <p>The menu bar icon shows no number.</p>
+    <div class="pop" data-m="pop">
+      <div class="hdr">
+        <div class="hdr-text">
+          <div class="hdr-title">No updates</div>
+          <div class="hdr-sub">Last checked today 09:00 · next tomorrow 09:00</div>
+        </div>
+        <button class="icon-btn"><svg><use href="#i-refresh"/></svg></button>
+        <button class="icon-btn"><svg><use href="#i-gear"/></svg></button>
+      </div>
+      <div class="list">
+        <div class="empty" data-m="empty">
+          <svg><use href="#i-check"/></svg>
+          <div class="empty-title" data-m="empty-title">Everything is up to date</div>
+          <div class="empty-sub" data-m="empty-sub">Homebrew · App Store · npm · pnpm · Rust · uv · macOS</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 9. many updates ============ -->
+  <section class="state" id="f-many">
+    <h2>9. Many updates (37)</h2>
+    <p>Real counts from this Mac (npm has 22 outdated globals). With more than 15 items a filter box appears. Groups collapse and remember their state; a group shows at most 5 safe items, then "Show N more". Major items sit in their own collapsed row at the end of the group. Header and footer stay put while the list scrolls (max ~75% of the screen height).</p>
+    <div class="pop" data-m="pop">
+      <div class="hdr">
+        <div class="hdr-text">
+          <div class="hdr-title" data-m="title">37 updates available</div>
+          <div class="hdr-sub">Last checked today 09:00 · next tomorrow 09:00</div>
+        </div>
+        <button class="icon-btn" title="Check now"><svg><use href="#i-refresh"/></svg></button>
+        <button class="icon-btn" title="Settings"><svg><use href="#i-gear"/></svg></button>
+      </div>
+      <div class="filter" data-m="filter"><svg><use href="#i-search"/></svg>Filter 37 updates</div>
+      <div class="list" data-m="list">
+        <div class="group collapsed" data-m="group-collapsed">
+          <div class="ghdr"><svg class="chev"><use href="#i-chev"/></svg><span class="gname">Homebrew</span><span class="gcount">8</span><span class="gspacer"></span><button class="link-btn">Update group</button></div>
+        </div>
+        <div class="group collapsed">
+          <div class="ghdr"><svg class="chev"><use href="#i-chev"/></svg><span class="gname">App Store</span><span class="gcount">2</span><span class="gspacer"></span><button class="link-btn">Update group</button></div>
+        </div>
+        <div class="group" data-m="group-expanded">
+          <div class="ghdr"><svg class="chev open"><use href="#i-chev"/></svg><span class="gname">npm global</span><span class="gcount">22</span><span class="gspacer"></span><button class="link-btn">Update group (12)</button></div>
+          <div class="row"><div class="rtext"><div class="rname">@github/copilot</div><div class="rver">1.0.70 → <span class="to">1.0.116</span></div></div><button class="btn">Update</button></div>
+          <div class="row"><div class="rtext"><div class="rname">@google/gemini-cli</div><div class="rver">0.34.0 → <span class="to">0.71.1</span></div></div><button class="btn">Update</button></div>
+          <div class="row"><div class="rtext"><div class="rname">@playwright/mcp</div><div class="rver">0.0.64 → <span class="to">0.0.86</span></div></div><button class="btn">Update</button></div>
+          <div class="row"><div class="rtext"><div class="rname">firebase-tools</div><div class="rver">15.13.0 → <span class="to">15.37.0</span></div></div><button class="btn">Update</button></div>
+          <div class="row"><div class="rtext"><div class="rname">playwright</div><div class="rver">1.58.2 → <span class="to">1.65.1</span></div></div><button class="btn">Update</button></div>
+          <div class="more" data-m="show-more">Show 7 more <span class="sub">· depcheck, nodemon, serve, yarn…</span></div>
+          <div class="more major" data-m="major-row"><svg class="chev"><use href="#i-chev"/></svg>10 major updates <span class="sub">· notify only</span></div>
+        </div>
+        <div class="group collapsed">
+          <div class="ghdr"><svg class="chev"><use href="#i-chev"/></svg><span class="gname">pnpm global</span><span class="gcount">1</span><span class="gspacer"></span></div>
+        </div>
+        <div class="group collapsed">
+          <div class="ghdr"><svg class="chev"><use href="#i-chev"/></svg><span class="gname">Rust / uv</span><span class="gcount">2</span><span class="gspacer"></span><button class="link-btn">Update group</button></div>
+        </div>
+        <div class="group collapsed">
+          <div class="ghdr"><svg class="chev"><use href="#i-chev"/></svg><span class="gname">macOS</span><span class="gcount">2</span><span class="gspacer"></span></div>
+        </div>
+      </div>
+      <div class="ftr">
+        <button class="primary" data-m="update-all">Update all (24)</button>
+        <span class="fnote">2 ask for password · 13 skipped</span>
+        <span class="fspacer"></span>
+      </div>
+    </div>
+    <div class="badge-demo">
+      <div class="bar-cell"><div class="bar"><span class="mb"><svg><use href="#i-down"/></svg><span class="count">37</span></span></div><div class="mb-cap">37 updates</div></div>
+      <div class="bar-cell"><div class="bar"><span class="mb"><svg><use href="#i-down"/></svg><span class="count">99+</span></span></div><div class="mb-cap">100 or more</div></div>
+    </div>
+  </section>
+
+  <!-- ============ 5. settings window ============ -->
+  <section class="state" id="f-settings">
+    <h2>5. Settings</h2>
+    <p>Opened from the gear button.</p>
+    <div class="win" data-m="settings-win">
+      <div class="win-bar"><div class="lights"><i></i><i></i><i></i></div><div class="win-title">Bumpbar Settings</div></div>
+      <div class="form">
+        <div class="fsec">
+          <div class="fsec-title">General</div>
+          <div class="fbox">
+            <div class="frow"><div class="flabel">Open at login</div><span class="toggle on"></span></div>
+          </div>
+        </div>
+        <div class="fsec">
+          <div class="fsec-title">Checking</div>
+          <div class="fbox">
+            <div class="frow"><div class="flabel">Check daily at</div><span class="select">09:00</span></div>
+            <div class="frow"><div class="flabel">Notify when new updates appear</div><span class="toggle on"></span></div>
+          </div>
+        </div>
+        <div class="fsec">
+          <div class="fsec-title">Sources</div>
+          <div class="fbox">
+            <div class="frow"><div class="flabel">Homebrew</div><span class="toggle on"></span></div>
+            <div class="frow"><div class="flabel">npm global</div><span class="toggle on"></span></div>
+            <div class="frow"><div class="flabel">pnpm global</div><span class="toggle on"></span></div>
+            <div class="frow"><div class="flabel">Rust (rustup)</div><span class="toggle on"></span></div>
+            <div class="frow"><div class="flabel">uv tools</div><span class="toggle on"></span></div>
+            <div class="frow"><div class="flabel">App Store <span class="fhint">(installs mas via Homebrew)</span></div><span class="toggle on"></span></div>
+            <div class="frow"><div class="flabel">macOS</div><span class="toggle on"></span></div>
+          </div>
+        </div>
+        <div class="fsec">
+          <div class="fsec-title">Logs</div>
+          <div class="fbox">
+            <div class="frow"><div class="flabel"><span class="fpath">~/Library/Logs/Bumpbar/</span></div><button class="btn">Open folder</button></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 7. log window ============ -->
+  <section class="state" id="f-log">
+    <h2>6. View log</h2>
+    <p>"View log" on a failed (or finished) item opens this window. It shows the full output of that one run, read from the log file the app writes for every update. Errors are highlighted and the view scrolls to the first error. "Errors only" hides the other lines.</p>
+    <div class="win logwin" data-m="log-win">
+      <div class="win-bar"><div class="lights"><i></i><i></i><i></i></div><div class="win-title" data-m="log-title">playwright: update failed</div></div>
+      <dl class="lmeta" data-m="log-meta">
+        <dt>Source</dt><dd>npm global</dd>
+        <dt>Command</dt><dd data-m="log-cmd">npm install -g playwright@1.65.1</dd>
+        <dt>Started</dt><dd>2026-11-26 09:05:12 · 14.2 s</dd>
+        <dt>Result</dt><dd><span class="bad" data-m="log-result">Failed, exit code 243</span></dd>
+      </dl>
+      <div class="lfind">
+        <span class="search">Filter</span>
+        <span class="chk"><span class="box off"></span>Errors only</span>
+      </div>
+<pre class="lbody" data-m="log-body"><span class="cmd">$ npm install -g playwright@1.65.1</span>
+npm warn deprecated inflight@1.0.6: This module is not supported
+npm http fetch GET 200 https://registry.npmjs.org/playwright 182ms
+npm http fetch GET 200 https://registry.npmjs.org/playwright-core 95ms
+npm timing reify:loadTrees Completed in 2214ms
+<span class="err hl">npm error code EACCES</span>
+<span class="err">npm error syscall rename</span>
+<span class="err">npm error path /opt/homebrew/lib/node_modules/playwright</span>
+<span class="err">npm error dest /opt/homebrew/lib/node_modules/.playwright-Xk2bQd1a</span>
+<span class="err">npm error errno -13</span>
+<span class="err">npm error Error: EACCES: permission denied, rename '/opt/homebrew/lib/node_modules/playwright'</span>
+<span class="err">npm error   The operation was rejected by your operating system.</span>
+<span class="err">npm error   It is likely you do not have the permissions to access this file as the current user</span>
+npm error A complete log of this run can be found in: ~/.npm/_logs/2026-11-26T02_05_12_481Z-debug-0.log</pre>
+      <div class="lfoot" data-m="log-actions">
+        <button class="btn" data-m="log-copy">Copy log</button>
+        <button class="btn" data-m="log-copy-cmd">Copy command</button>
+        <button class="btn" data-m="log-reveal">Show in Finder</button>
+        <span class="fspacer"></span>
+        <button class="primary" data-m="log-retry">Retry</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 8. password dialog ============ -->
+  <section class="state" id="f-password">
+    <h2>8. Password prompt</h2>
+    <p>Shown only when an update calls sudo (pkg-based Homebrew casks, App Store updates). The password goes straight to sudo; Bumpbar never stores it. Cancel marks the item "Skipped" (see Magnet in 3), not "Failed". Asked once per run: Bumpbar keeps the password in memory only for that run and hands it to every later sudo call, then wipes it when the run ends or is stopped. Never written to disk or Keychain. A wrong password can be retried 3 times; after that the remaining password items are Skipped. A single-item Update is its own run, so it asks again.</p>
+    <div class="alert" data-m="pw-dialog">
+      <div class="alert-icon"><svg><use href="#i-down"/></svg><span class="lk"><svg><use href="#i-lock"/></svg></span></div>
+      <div class="alert-title" data-m="pw-title">ZeroTier One needs your Mac password to update</div>
+      <div class="alert-text" data-m="pw-text">Homebrew runs the ZeroTier installer with administrator rights (sudo). Bumpbar passes the password to sudo and does not store it.</div>
+      <div class="alert-field" data-m="pw-field">••••••••</div>
+      <div class="alert-user">User: jane</div>
+      <div class="alert-btns"><span class="b" data-m="pw-cancel">Cancel</span><span class="b def" data-m="pw-ok">OK</span></div>
+    </div>
+  </section>
+
+  <!-- ============ 6. menu bar icon states ============ -->
+  <section class="state" id="f-icons">
+    <h2>7. Menu bar icon</h2>
+    <p>Arrow-down-in-circle icon followed by the number of updates.</p>
+    <div class="bars">
+      <div class="bar" data-m="bar">
+        <span class="mb" data-m="mb-badge"><svg><use href="#i-down"/></svg><span class="count">14</span></span>
+      </div>
+      <div class="bar-row">
+        <div class="bar-cell"><div class="bar"><span class="mb dim"><svg><use href="#i-down"/></svg></span></div><div class="mb-cap">No updates</div></div>
+        <div class="bar-cell"><div class="bar"><span class="mb"><svg><use href="#i-down"/></svg><span class="count">14</span></span></div><div class="mb-cap">Updates</div></div>
+        <div class="bar-cell"><div class="bar"><span class="mb"><svg class="spin"><use href="#i-spin"/></svg></span></div><div class="mb-cap">Checking / updating</div></div>
+        <div class="bar-cell"><div class="bar"><span class="mb active"><svg><use href="#i-down"/></svg><span class="count">14</span></span></div><div class="mb-cap">Window open</div></div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-cell"><div class="bar dark"><span class="mb dim"><svg><use href="#i-down"/></svg></span></div><div class="mb-cap">No updates</div></div>
+        <div class="bar-cell"><div class="bar dark"><span class="mb"><svg><use href="#i-down"/></svg><span class="count">14</span></span></div><div class="mb-cap">Updates</div></div>
+        <div class="bar-cell"><div class="bar dark"><span class="mb"><svg class="spin"><use href="#i-spin"/></svg></span></div><div class="mb-cap">Checking / updating</div></div>
+        <div class="bar-cell"><div class="bar dark"><span class="mb active"><svg><use href="#i-down"/></svg><span class="count">14</span></span></div><div class="mb-cap">Window open</div></div>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+</body>
+</html>
