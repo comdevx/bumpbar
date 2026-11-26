@@ -17,6 +17,8 @@ Serial job runner, per-item log files with 30-day retention, the askpass helper 
 - [ ] Wrong password: re-prompt up to 3 tries, then remaining password items Skipped
 - [ ] Cancel = Skipped, not Failed; later items not prompted again
 - [ ] Interrupted run: unfinished items marked Interrupted on next launch
+- [ ] App Store: after `mas update`, re-check `mas outdated` + `mdfind 'kMDItemAppStoreAdamID == <id>'`; still outdated or duplicate copies -> warning with paths, not Done (task 1 finding)
+- [ ] App Store network errors (NSURLErrorDomain -1200, "No bag entry") -> "App Store unreachable - check VPN or connection"
 - [ ] Every row of the plan's abuse table has a passing test
 - [ ] Opus review of broker and runner, findings fixed
 

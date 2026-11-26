@@ -22,3 +22,8 @@
 ## D-005: Notify only for major npm/pnpm bumps and macOS (2026-11-26)
 - Decision: major = first version component increases; macOS always notify only; "Update all" runs only safe items.
 - Why: major bumps and OS updates can break things or need a restart.
+
+## D-006: App Store updates via `sudo -A mas update` (2026-11-26)
+- Decision: run `sudo -A /opt/homebrew/bin/mas update <adamID>` with the askpass helper; verify afterwards (outdated + duplicate copies).
+- Why: plain `mas update` ignores SUDO_ASKPASS and needs a terminal; under `sudo -A` the helper is used. Spike also showed the App Store installer may write a second copy (`/Applications/App.app` for Outline), so success is checked, not assumed.
+- Rejected: pseudo-terminal wrapper around mas — more moving parts, not needed.
