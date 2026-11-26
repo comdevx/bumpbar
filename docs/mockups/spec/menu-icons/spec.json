@@ -1,0 +1,99 @@
+{
+  "source": "~/Projects/bumpbar/docs/mockups/menu.html",
+  "frame": "#f-icons .bars",
+  "viewport": "1680x2400",
+  "scale": 2,
+  "frameRect": {
+    "w": 378.72,
+    "h": 132
+  },
+  "createdAt": "2026-11-26T11:09:59.285Z",
+  "keys": {
+    "bar": {
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "w": 360,
+        "h": 24
+      },
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "justify-content": "flow-end",
+        "align-items": "center",
+        "gap": 18,
+        "width": 360,
+        "height": 24,
+        "padding-top": 0,
+        "padding-right": 10,
+        "padding-bottom": 0,
+        "padding-left": 10,
+        "margin-top": 0,
+        "margin-bottom": 0,
+        "font-size": 13,
+        "font-weight": "400",
+        "line-height": "normal",
+        "color": "rgba(29,29,31,1)",
+        "background-color": "rgba(246,246,246,0.92)",
+        "background-image": "none",
+        "border-top-width": 0,
+        "border-top-color": "rgba(29,29,31,1)",
+        "border-bottom-width": 0,
+        "border-bottom-color": "rgba(29,29,31,1)",
+        "border-radius": 6,
+        "box-shadow": "none",
+        "text-align": "start",
+        "white-space": "normal",
+        "overflow-y": "visible",
+        "opacity": "1"
+      },
+      "text": "14",
+      "childCount": 1,
+      "selector": "[data-m=\"bar\"]"
+    },
+    "mb-badge": {
+      "rect": {
+        "x": 303.2,
+        "y": 1,
+        "w": 46.8,
+        "h": 22
+      },
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "justify-content": "normal",
+        "align-items": "center",
+        "gap": 3,
+        "width": 46.8,
+        "height": 22,
+        "padding-top": 0,
+        "padding-right": 6,
+        "padding-bottom": 0,
+        "padding-left": 6,
+        "margin-top": 0,
+        "margin-bottom": 0,
+        "font-size": 13,
+        "font-weight": "400",
+        "line-height": "normal",
+        "color": "rgba(29,29,31,1)",
+        "background-color": "rgba(0,0,0,0)",
+        "background-image": "none",
+        "border-top-width": 0,
+        "border-top-color": "rgba(29,29,31,1)",
+        "border-bottom-width": 0,
+        "border-bottom-color": "rgba(29,29,31,1)",
+        "border-radius": 4,
+        "box-shadow": "none",
+        "text-align": "start",
+        "white-space": "normal",
+        "overflow-y": "visible",
+        "opacity": "1"
+      },
+      "text": "14",
+      "childCount": 2,
+      "selector": "[data-m=\"mb-badge\"]"
+    }
+  }
+}
