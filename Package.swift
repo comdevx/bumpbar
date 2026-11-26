@@ -8,11 +8,13 @@ let package = Package(
         .library(name: "BumpbarCore", targets: ["BumpbarCore"]),
         .executable(name: "Bumpbar", targets: ["Bumpbar"]),
         .executable(name: "bumpbar-askpass", targets: ["bumpbar-askpass"]),
+        .executable(name: "bumpbar-sudo-manual", targets: ["bumpbar-sudo-manual"]),
     ],
     targets: [
         .target(name: "BumpbarCore"),
         .executableTarget(name: "Bumpbar", dependencies: ["BumpbarCore"]),
         .executableTarget(name: "bumpbar-askpass"),
+        .executableTarget(name: "bumpbar-sudo-manual", dependencies: ["BumpbarCore"]),
         .testTarget(
             name: "BumpbarCoreTests",
             dependencies: ["BumpbarCore"],

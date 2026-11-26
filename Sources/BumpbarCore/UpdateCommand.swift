@@ -4,6 +4,11 @@ public struct UpdateCommand: Equatable, Sendable {
     public let executable: String
     public let arguments: [String]
 
+    public init(executable: String, arguments: [String]) {
+        self.executable = executable
+        self.arguments = arguments
+    }
+
     /// Space-joined form for "Copy command". Every element passed the allowlist, so no quoting is needed.
     public var displayString: String { ([executable] + arguments).joined(separator: " ") }
 }
