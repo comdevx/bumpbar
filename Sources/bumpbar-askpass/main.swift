@@ -50,18 +50,33 @@ let request = "BUMPBAR-ASKPASS 1 \(token) \(getppid())\n\(prompt)\n"
 guard writeAll(fd, Array(request.utf8)) else { bail() }
 
 // The reply may take as long as the user needs to type; EOF (app gone) ends the wait.
-var reply = [UInt8]()
-var buf = [UInt8](repeating: 0, count: 1024)
-while reply.count <= 4096 {
-    let n = read(fd, &buf, buf.count)
+// The password is read into ONE buffer, written from it, and the buffer is zeroed before exit.
+let capacity = 4096
+nonisolated(unsafe) let reply = UnsafeMutableRawPointer.allocate(byteCount: capacity + 1, alignment: 16)
+memset(reply, 0, capacity + 1)
+_ = mlock(reply, capacity + 1)
+
+func finish(_ code: Int32) -> Never {
+    _ = memset_s(reply, capacity + 1, 0, capacity + 1)
+    exit(code)
+}
+
+var total = 0
+while total < capacity {
+    let n = read(fd, reply + total, capacity - total)
     if n < 0 && errno == EINTR { continue }
     if n <= 0 { break }
-    reply.append(contentsOf: buf[0..<n])
+    total += n
 }
-let ok: [UInt8] = Array("OK\n".utf8)
-guard reply.count >= ok.count, Array(reply[0..<ok.count]) == ok else { bail() }
-var out = Array(reply[ok.count...]) + [10]
-let wrote = writeAll(1, out)
-out.withUnsafeMutableBytes { if let b = $0.baseAddress { _ = memset_s(b, $0.count, 0, $0.count) } }
-reply.withUnsafeMutableBytes { if let b = $0.baseAddress { _ = memset_s(b, $0.count, 0, $0.count) } }
-exit(wrote ? 0 : 1)
+guard total >= 3, total < capacity else { finish(1) }
+let bytes = reply.assumingMemoryBound(to: UInt8.self)
+guard bytes[0] == 0x4F, bytes[1] == 0x4B, bytes[2] == 10 else { finish(1) }   // "OK\n"
+bytes[total] = 10   // the password line ends with a newline (room: capacity + 1)
+var done = 3
+while done <= total {
+    let n = write(1, reply + done, total + 1 - done)
+    if n < 0 && errno == EINTR { continue }
+    if n <= 0 { finish(1) }
+    done += n
+}
+finish(0)

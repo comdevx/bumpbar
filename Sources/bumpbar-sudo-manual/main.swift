@@ -13,7 +13,7 @@ final class DialogPrompter: PasswordPrompter, @unchecked Sendable {
     var everTyped: [String] { lock.withLock { typed } }
     private(set) var promptCount = 0
 
-    func promptForPassword(item: String, wrongPassword: Bool, attempt: Int) async -> String? {
+    func promptForPassword(item: String, wrongPassword: Bool, attempt: Int) async -> [UInt8]? {
         promptCount += 1
         let message = (wrongPassword ? "Wrong password, try again. " : "") + "Bumpbar needs your password to update: \(item)"
         let script = "display dialog \"\(message.replacingOccurrences(of: "\"", with: "'"))\" default answer \"\" with hidden answer with title \"Bumpbar\" buttons {\"Cancel\", \"OK\"} default button \"OK\""
@@ -32,7 +32,7 @@ final class DialogPrompter: PasswordPrompter, @unchecked Sendable {
         var pw = String(text[r.upperBound...])
         if pw.hasSuffix("\n") { pw.removeLast() }
         lock.withLock { typed.append(pw) }
-        return pw
+        return Array(pw.utf8)
     }
 }
 

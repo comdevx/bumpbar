@@ -237,7 +237,8 @@ struct RunnerPasswordTests {
             "for i in 1 2 3; do \"$SUDO_ASKPASS\" 'Password:' >/dev/null || exit 1; done; echo 'sudo: 3 incorrect password attempts' >&2; exit 1"])
     }
     private func broker(_ p: PasswordPrompter) -> PasswordBroker {
-        PasswordBroker(prompter: p, askpassPath: TestPaths.askpass, baseDirectory: TestPaths.tempDir("b").path)
+        // sh stands in for sudo (the helper's parent); everything else is the real kernel verification.
+        PasswordBroker(prompter: p, askpassPath: TestPaths.askpass, baseDirectory: TestPaths.tempDir("b").path, verifier: KernelPeerVerifier(sudoPath: shellPath))
     }
     private func pwItems(_ names: String...) -> [UpdateItem] {
         names.map { UpdateItem(source: .homebrewCask, name: $0, currentVersion: "1", latestVersion: "2", needsPassword: true) }

@@ -11,10 +11,13 @@ public actor UpdateRunner {
     private let environment: [String: String]
     private let updateTimeout: TimeInterval
     private let verifyTimeout: TimeInterval
+    private let passwordTimeoutWait: TimeInterval
     private let commandBuilder: @Sendable (UpdateItem) throws -> UpdateCommand
 
     private var job: Job = .idle
     private var stopRequested = false
+    /// A password item may still be running (timeout under sudo): no further sudo is started.
+    private var passwordItemsBlocked = false
     private var subscribers: [UUID: AsyncStream<RunEvent>.Continuation] = [:]
     private var current: [ItemRunState] = []
 
@@ -26,6 +29,7 @@ public actor UpdateRunner {
         environment: [String: String] = BumpbarEnvironment.standard(),
         updateTimeout: TimeInterval = 30 * 60,
         verifyTimeout: TimeInterval = 60,
+        passwordTimeoutWait: TimeInterval = 60,
         commandBuilder: @escaping @Sendable (UpdateItem) throws -> UpdateCommand = { try UpdateCommandBuilder.command(for: $0) }
     ) {
         self.runner = runner
@@ -35,6 +39,7 @@ public actor UpdateRunner {
         self.environment = environment
         self.updateTimeout = updateTimeout
         self.verifyTimeout = verifyTimeout
+        self.passwordTimeoutWait = passwordTimeoutWait
         self.commandBuilder = commandBuilder
     }
 
@@ -55,7 +60,12 @@ public actor UpdateRunner {
     public func endCheck() { if job == .checking { job = .idle } }
 
     /// "Stop after current": the running item finishes, everything still queued becomes Skipped.
-    public func stopAfterCurrent() { if job == .updating { stopRequested = true } }
+    /// The password is wiped at once (an open prompt is closed); queued password items become Skipped.
+    public func stopAfterCurrent() {
+        guard job == .updating else { return }
+        stopRequested = true
+        broker?.wipe()
+    }
 
     /// Progress for the UI. Every call returns an independent stream.
     public func events() -> AsyncStream<RunEvent> {
@@ -77,6 +87,7 @@ public actor UpdateRunner {
         guard job == .idle else { return nil }
         job = .updating
         stopRequested = false
+        passwordItemsBlocked = false
 
         var seen = Set<String>()
         let unique = requested.filter { seen.insert($0.id).inserted }
@@ -132,6 +143,13 @@ public actor UpdateRunner {
             if brokerError != nil || broker == nil {
                 return finishItem(index, .skipped(reason: brokerError ?? "Password helper unavailable"), runID, runStart)
             }
+            if passwordItemsBlocked {
+                return finishItem(index, .skipped(reason: "An earlier update may still be running"), runID, runStart)
+            }
+            // Wiped from outside (Stop, app quit) while the run goes on: nothing to ask with.
+            if !broker!.isActive {
+                return finishItem(index, .skipped(reason: stopRequested ? "Stopped" : "Password cleared"), runID, runStart)
+            }
             switch broker!.passwordState {
             case .cancelled: return finishItem(index, .skipped(reason: "Password prompt cancelled"), runID, runStart)
             case .failed: return finishItem(index, .skipped(reason: "Wrong password 3 times"), runID, runStart)
@@ -152,8 +170,19 @@ public actor UpdateRunner {
             broker.beginItem(item.displayName)
             for (k, v) in broker.environment { env[k] = v }
         }
-        let result = await runner.run(executable: command.executable, arguments: command.arguments, environment: env, timeout: updateTimeout)
-        let outcome = usesPassword ? broker?.endItem(success: result.exitCode == 0 && !result.timedOut && !result.notFound) : nil
+        var options = RunOptions()
+        if usesPassword, let broker {
+            // The broker serves only the process group of this child, and signals sudo on timeout.
+            options.onSpawn = { [broker] pgid in broker.childStarted(pgid: pgid) }
+            options.onTimeout = { [broker] in broker.terminateCurrentSudo() }
+            options.timeoutEscalationWait = passwordTimeoutWait
+        }
+        let result = await runner.run(executable: command.executable, arguments: command.arguments, environment: env, timeout: updateTimeout, options: options)
+        let outcome = usesPassword ? broker?.endItem(success: result.exitCode == 0 && !result.timedOut && !result.notFound, stderr: result.stderr) : nil
+        if usesPassword && result.stillRunning {
+            passwordItemsBlocked = true
+            broker?.wipe()
+        }
 
         let combined = result.stdout + "\n" + result.stderr
         var note = OutputAnalysis.installerNote(in: combined)
@@ -162,6 +191,8 @@ public actor UpdateRunner {
 
         if result.notFound {
             status = .failed(exitCode: nil, message: "Tool not found: \(command.executable)")
+        } else if result.stillRunning {
+            status = .warning(message: "Timed out after \(Int(updateTimeout)) s; it may still be running")
         } else if result.timedOut {
             status = .failed(exitCode: nil, message: "Timed out after \(Int(updateTimeout)) s")
         } else if item.source == .appStore && OutputAnalysis.isAppStoreUnreachable(combined) {

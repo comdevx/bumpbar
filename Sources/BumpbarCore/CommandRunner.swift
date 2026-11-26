@@ -7,8 +7,12 @@ public struct CommandResult: Sendable, Equatable {
     public var timedOut: Bool
     /// The executable could not be found or launched (tool not installed).
     public var notFound: Bool
+    /// The timeout fired and the command (or one of its pipes) was still alive when the runner gave
+    /// up waiting: something may still be running (a root child under sudo that could not be signalled).
+    public var stillRunning: Bool
 
-    public init(exitCode: Int32, stdout: String = "", stderr: String = "", timedOut: Bool = false, notFound: Bool = false) {
+    public init(exitCode: Int32, stdout: String = "", stderr: String = "", timedOut: Bool = false, notFound: Bool = false, stillRunning: Bool = false) {
+        self.stillRunning = stillRunning
         self.exitCode = exitCode
         self.stdout = stdout
         self.stderr = stderr
@@ -17,10 +21,37 @@ public struct CommandResult: Sendable, Equatable {
     }
 }
 
+/// Hooks for runs that need more than "start, wait, kill the group".
+public struct RunOptions: Sendable {
+    /// Called with the child's pid (= its process group id) right after it was spawned and before
+    /// it executes a single instruction (it starts suspended when this is set).
+    public var onSpawn: (@Sendable (pid_t) -> Void)?
+    /// Called on timeout instead of the group kill. Returns true when it took over termination
+    /// (it signalled processes the runner cannot, e.g. sudo for a root child); the runner then only
+    /// sends SIGTERM to the group, never SIGKILL, and waits up to `timeoutEscalationWait` for the
+    /// pipes to close before reporting `stillRunning`.
+    public var onTimeout: (@Sendable () -> Bool)?
+    public var timeoutEscalationWait: TimeInterval
+
+    public init(onSpawn: (@Sendable (pid_t) -> Void)? = nil, onTimeout: (@Sendable () -> Bool)? = nil, timeoutEscalationWait: TimeInterval = 60) {
+        self.onSpawn = onSpawn
+        self.onTimeout = onTimeout
+        self.timeoutEscalationWait = timeoutEscalationWait
+    }
+}
+
 public protocol CommandRunner: Sendable {
     /// `executable` is an absolute path or a bare name looked up in `environment["PATH"]`.
     /// Arguments are an argv array; nothing is ever interpreted by a shell.
     func run(executable: String, arguments: [String], environment: [String: String], timeout: TimeInterval) async -> CommandResult
+    func run(executable: String, arguments: [String], environment: [String: String], timeout: TimeInterval, options: RunOptions) async -> CommandResult
+}
+
+public extension CommandRunner {
+    /// Runners that do not support the hooks ignore them.
+    func run(executable: String, arguments: [String], environment: [String: String], timeout: TimeInterval, options: RunOptions) async -> CommandResult {
+        await run(executable: executable, arguments: arguments, environment: environment, timeout: timeout)
+    }
 }
 
 public enum BumpbarEnvironment {
@@ -56,6 +87,7 @@ private final class RunnerState: @unchecked Sendable {
     private var timedOutFlag = false
     private var readersDoneFlag = false
     private var leaderCode: Int32?
+    private var gaveUpFlag = false
     private let outLock = NSLock()
     private var out = Data()
     private let errLock = NSLock()
@@ -73,11 +105,24 @@ private final class RunnerState: @unchecked Sendable {
     func markTimedOut() { flagLock.withLock { timedOutFlag = true } }
     func markReadersDone() { flagLock.withLock { readersDoneFlag = true } }
     func setLeaderCode(_ c: Int32) { flagLock.withLock { leaderCode = c } }
+    func markGaveUp() { flagLock.withLock { gaveUpFlag = true } }
+    var gaveUp: Bool { flagLock.withLock { gaveUpFlag } }
     var readersDone: Bool { flagLock.withLock { readersDoneFlag } }
     var timedOut: Bool { flagLock.withLock { timedOutFlag } }
     var exitCode: Int32? { flagLock.withLock { leaderCode } }
     var stdout: Data { outLock.withLock { out } }
     var stderr: Data { errLock.withLock { err } }
+}
+
+/// Signals to the child's process group. The leader is reaped only after `close()`, so the pgid
+/// cannot be reused while signals may still be sent; after `close()` nothing is ever signalled.
+private final class GroupGuard: @unchecked Sendable {
+    private let lock = NSLock()
+    private var closed = false
+    private let pgid: pid_t
+    init(_ pgid: pid_t) { self.pgid = pgid }
+    func signal(_ sig: Int32) { lock.withLock { if !closed { killpg(pgid, sig) } } }
+    func close() { lock.withLock { closed = true } }
 }
 
 /// Reads a pipe to EOF on a blocking thread, handing each chunk over as it arrives.
@@ -119,6 +164,10 @@ public struct ProcessRunner: CommandRunner {
     }
 
     public func run(executable: String, arguments: [String], environment: [String: String], timeout: TimeInterval) async -> CommandResult {
+        await run(executable: executable, arguments: arguments, environment: environment, timeout: timeout, options: RunOptions())
+    }
+
+    public func run(executable: String, arguments: [String], environment: [String: String], timeout: TimeInterval, options: RunOptions) async -> CommandResult {
         guard let path = Self.resolve(executable, path: environment["PATH"]) else {
             return CommandResult(exitCode: 127, stderr: "\(executable): command not found", notFound: true)
         }
@@ -139,7 +188,10 @@ public struct ProcessRunner: CommandRunner {
         var attr: posix_spawnattr_t?
         posix_spawnattr_init(&attr)
         // Own process group; every fd not explicitly passed above is closed in the child.
-        posix_spawnattr_setflags(&attr, Int16(POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_CLOEXEC_DEFAULT))
+        // With `onSpawn` the child starts suspended so the hook runs before it can do anything.
+        var spawnFlags = Int32(POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_CLOEXEC_DEFAULT)
+        if options.onSpawn != nil { spawnFlags |= Int32(POSIX_SPAWN_START_SUSPENDED) }
+        posix_spawnattr_setflags(&attr, Int16(spawnFlags))
         posix_spawnattr_setpgroup(&attr, 0)
         defer {
             posix_spawn_file_actions_destroy(&actions)
@@ -158,60 +210,121 @@ public struct ProcessRunner: CommandRunner {
             return CommandResult(exitCode: 127, stderr: "\(executable): \(String(cString: strerror(rc)))", notFound: true)
         }
 
+        if let onSpawn = options.onSpawn {
+            onSpawn(pid)
+            kill(pid, SIGCONT)
+        }
+
         let state = RunnerState()
+        let group = GroupGuard(pid)
         let leaderExited = DispatchSemaphore(value: 0)
+        let mayReap = DispatchSemaphore(value: 0)
         let readers = DispatchGroup()
         let grace = killGrace
         let drainLimit = drainGrace
-        let pgid = pid
+        let escalationWait = options.timeoutEscalationWait
+        let onTimeout = options.onTimeout
+        let handledByHook = HandledFlag()
 
+        // Waits for the leader to exit WITHOUT reaping it: a zombie leader keeps the pgid reserved, so
+        // no signal can ever reach a recycled group. Reaped once the run is over (`mayReap`).
         DispatchQueue.global().async {
-            var status: Int32 = 0
-            while waitpid(pid, &status, 0) < 0 && errno == EINTR {}
-            let code: Int32
-            if status & 0x7f == 0 { code = (status >> 8) & 0xff }          // WIFEXITED
-            else { code = 128 + (status & 0x7f) }                            // signaled
+            var info = siginfo_t()
+            while waitid(P_PID, id_t(pid), &info, WEXITED | WNOWAIT) < 0 && errno == EINTR {}
+            let code: Int32 = info.si_code == CLD_EXITED ? info.si_status : 128 + info.si_status
             state.setLeaderCode(code)
             leaderExited.signal()
+            mayReap.wait()
+            var status: Int32 = 0
+            while waitpid(pid, &status, 0) < 0 && errno == EINTR {}
         }
         readers.enter()
         DispatchQueue.global().async { drain(outFds[0]) { state.append($0, toErr: false) }; close(outFds[0]); readers.leave() }
         readers.enter()
         DispatchQueue.global().async { drain(errFds[0]) { state.append($0, toErr: true) }; close(errFds[0]); readers.leave() }
 
-        func killGroup() {
-            killpg(pgid, SIGTERM)
-            DispatchQueue.global().asyncAfter(deadline: .now() + grace) { killpg(pgid, SIGKILL) }
-        }
+        let escalationDeadline = Mutable<DispatchTime?>(nil)
 
-        // Timeout: kill the whole group even if the leader is already gone (leftovers hold the pipes).
+        // Timeout: signal the whole group even if the leader is already gone (leftovers hold the pipes).
         let timer = DispatchWorkItem {
             guard !state.readersDone else { return }
             state.markTimedOut()
-            killGroup()
+            if let onTimeout, onTimeout() {
+                // A hook took over (sudo was signalled). The group only gets SIGTERM: SIGKILL on sudo
+                // would orphan its root child. Give up waiting after `escalationWait`.
+                handledByHook.set()
+                group.signal(SIGTERM)
+                DispatchQueue.global().asyncAfter(deadline: .now() + escalationWait) { state.markGaveUp() }
+            } else {
+                group.signal(SIGTERM)
+                let deadline = DispatchTime.now() + grace
+                escalationDeadline.set(deadline)
+                DispatchQueue.global().asyncAfter(deadline: deadline) { group.signal(SIGKILL) }
+            }
         }
         DispatchQueue.global().asyncAfter(deadline: .now() + timeout, execute: timer)
 
         return await withCheckedContinuation { (cont: CheckedContinuation<CommandResult, Never>) in
             DispatchQueue.global().async {
-                leaderExited.wait()
-                // Leader gone: wait for EOF on both pipes, but not forever.
-                if readers.wait(timeout: .now() + drainLimit) == .timedOut {
-                    // Leftovers keep the pipes open. Kill them, then give the readers a moment.
-                    killpg(pgid, SIGKILL)
-                    _ = readers.wait(timeout: .now() + 1)
+                // Wait for the leader; after a hook-handled timeout only until the give-up time.
+                while leaderExited.wait(timeout: .now() + 0.1) == .timedOut {
+                    if state.gaveUp { break }
                 }
+                // Leader gone: wait for EOF on both pipes, but not forever.
+                var pipesClosed = true
+                if state.exitCode != nil {
+                    if readers.wait(timeout: .now() + drainLimit) == .timedOut {
+                        if handledByHook.isSet {
+                            // Never SIGKILL a sudo family: wait for the pipes until the give-up time.
+                            while readers.wait(timeout: .now() + 0.1) == .timedOut {
+                                if state.gaveUp { pipesClosed = false; break }
+                            }
+                        } else {
+                            // Leftovers keep the pipes open. Kill them, then give the readers a moment.
+                            group.signal(SIGKILL)
+                            _ = readers.wait(timeout: .now() + 1)
+                        }
+                    }
+                }
+                let leaderDone = state.exitCode != nil
+                let stillRunning = handledByHook.isSet && (!leaderDone || !pipesClosed)
                 state.markReadersDone()
                 timer.cancel()
+                // The grace period of a plain timeout kill is honoured before the group is closed.
+                if state.timedOut, !handledByHook.isSet, let deadline = escalationDeadline.get() {
+                    if deadline > .now() {
+                        let remainingNs = deadline.uptimeNanoseconds - DispatchTime.now().uptimeNanoseconds
+                        usleep(UInt32(min(remainingNs / 1000, 5_000_000)))
+                    }
+                    group.signal(SIGKILL)
+                }
+                group.close()
+                mayReap.signal()
                 // Pipes still open (a leftover escaped the group): return what we have; the reader
                 // threads end on their own when the leftover dies.
                 cont.resume(returning: CommandResult(
                     exitCode: state.exitCode ?? 1,
                     stdout: String(decoding: state.stdout, as: UTF8.self),
                     stderr: String(decoding: state.stderr, as: UTF8.self),
-                    timedOut: state.timedOut
+                    timedOut: state.timedOut,
+                    stillRunning: stillRunning
                 ))
             }
         }
     }
+}
+
+private final class HandledFlag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var flag = false
+    func set() { lock.withLock { flag = true } }
+    var isSet: Bool { lock.withLock { flag } }
+}
+
+private final class Mutable<T>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value: T
+    init(_ v: T) { value = v }
+    func set(_ v: T) { lock.withLock { value = v } }
+    func get() -> T { lock.withLock { value } }
 }
