@@ -48,6 +48,10 @@ launches never write `last-results.json`.
   item is a Warning and later password items are skipped.
 - UI changes need an approved mockup in `docs/mockups/` first; specs in `docs/mockups/spec/`; the
   fidelity gate must stay at 0 FAIL. UI strings are English only (D-003).
+- The MenuBarExtra window sizes itself from the first layout pass and does not shrink afterwards:
+  never measure-then-switch layouts in the popover; size scroll areas in one pass
+  (`frame(maxHeight:)` + `fixedSize(vertical)`, see task 7). Off-screen tests cannot show the
+  window bug; check the real window frame via Accessibility.
 - This Mac's calendar is Buddhist: tests that format dates must set a Gregorian calendar.
 - Notification authorization reads "denied" while the first permission prompt is still pending;
   do not treat it as final at first launch.
