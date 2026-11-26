@@ -172,30 +172,18 @@ public struct PopoverView: View {
 }
 
 /// Content at its natural height; once that exceeds `maxHeight` the same content scrolls inside `maxHeight`.
-/// The natural height is measured in both modes, so the switch needs no greedy first pass.
+/// Single deterministic pass: a ScrollView's ideal height is its content height, capped by the frame, so the
+/// hosting window never sees the full natural height (no measuring state, no greedy first pass).
 struct HeightLimitedScroll<Content: View>: View {
     let maxHeight: CGFloat
     @ViewBuilder let content: Content
-    @State private var natural: CGFloat = 0
 
     var body: some View {
-        let measured = content.background(GeometryReader { g in
-            Color.clear.preference(key: ContentHeightKey.self, value: g.size.height)
-        })
-        Group {
-            if natural > maxHeight {
-                ScrollView { measured }.frame(height: maxHeight)
-            } else {
-                measured
-            }
-        }
-        .onPreferenceChange(ContentHeightKey.self) { natural = $0 }
+        ScrollView { content }
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(maxHeight: maxHeight)
+            .fixedSize(horizontal: false, vertical: true)
     }
-}
-
-private struct ContentHeightKey: PreferenceKey {
-    static let defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
 }
 
 // MARK: - Group

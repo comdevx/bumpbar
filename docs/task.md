@@ -8,3 +8,4 @@
 | 4 | SwiftUI views per mockup frames 1-9, render tests, side-by-side images | ✅ | [task-4](tasks/task-4.md) |
 | 5 | App bundle, login item, schedule, notifications, end-to-end runs | ✅ | [task-5](tasks/task-5.md) |
 | 6 | Project CLAUDE.md and README | ✅ | [task-6](tasks/task-6.md) |
+| 7 | Bug: popover window taller than its content | ✅ | [task-7](tasks/task-7.md) |
