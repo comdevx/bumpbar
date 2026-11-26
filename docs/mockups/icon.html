@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bumpbar app icon options</title>
+<!--
+  App icon mockup for Bumpbar (Finder, Dock, Login Items, notifications, password panel).
+  macOS icon grid: 1024 canvas, 824x824 rounded square (radius ~185) centred, 100 px margin for the shadow.
+  The menu bar glyph stays the SF Symbol "arrow.down.circle" (approved in menu.html frame 7).
+  frame: #opt-a .big svg   option A
+  frame: #opt-b .big svg   option B
+  frame: #opt-c .big svg   option C
+-->
+<style>
+  body { margin: 0; padding: 28px 32px 40px; background: #1d2026; color: #e8e8e8;
+         font: 13px -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  .lead { color: #a8adb5; margin: 0 0 24px; max-width: 980px; line-height: 1.5; }
+  .opt { display: grid; grid-template-columns: 300px 1fr; gap: 28px; padding: 22px 0; border-top: 1px solid #333842; }
+  .opt h2 { font-size: 15px; margin: 0 0 6px; }
+  .opt p { color: #a8adb5; margin: 0 0 14px; line-height: 1.45; }
+  .big svg { width: 256px; height: 256px; display: block; }
+  .sizes { display: flex; gap: 22px; align-items: flex-end; flex-wrap: wrap; }
+  .tile { border-radius: 12px; padding: 16px 18px; display: flex; gap: 18px; align-items: flex-end; }
+  .tile.light { background: #ececec; }
+  .tile.dark { background: #2a2d33; }
+  .cell { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .cell small { font-size: 10px; color: #8a8f98; }
+  .tile.light .cell small { color: #6e6e73; }
+  .dock { margin-top: 14px; display: inline-flex; gap: 10px; padding: 8px 12px; border-radius: 18px;
+          background: rgba(255,255,255,.18); backdrop-filter: blur(10px); }
+  .dock svg { width: 56px; height: 56px; }
+  .finder { margin-top: 14px; display: inline-flex; flex-direction: column; align-items: center; gap: 4px;
+            background: #fff; color: #1d1d1f; padding: 10px 16px; border-radius: 8px; font-size: 12px; }
+  .finder svg { width: 64px; height: 64px; }
+  .notif { margin-top: 14px; display: flex; gap: 10px; align-items: center; width: 330px; background: rgba(246,246,246,.96);
+           color: #1d1d1f; border-radius: 14px; padding: 10px 12px; box-shadow: 0 6px 20px rgba(0,0,0,.35); }
+  .notif svg { width: 32px; height: 32px; flex: none; }
+  .notif b { display: block; font-size: 13px; } .notif span { font-size: 12px; color: #4a4a4f; }
+</style>
+</head>
+<body>
+<h1>Bumpbar app icon: 3 options</h1>
+<p class="lead">Used in Finder, Login Items, notifications and the password panel. The menu bar keeps the small
+"arrow down in a circle" glyph. Each option is shown large, at real Finder/list sizes (128 to 16 px) on light and
+dark backgrounds, and in a Dock, a Finder window and a notification banner.</p>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <!-- shared squircle shape on the 1024 grid -->
+    <clipPath id="sq"><rect x="100" y="100" width="824" height="824" rx="185"/></clipPath>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#000" flood-opacity=".28"/>
+    </filter>
+    <!-- A: blue, circled down arrow (matches the menu bar glyph and the password panel) -->
+    <linearGradient id="a-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5aa9ff"/><stop offset="1" stop-color="#0a63d6"/></linearGradient>
+    <symbol id="icon-a" viewBox="0 0 1024 1024">
+      <g filter="url(#shadow)"><rect x="100" y="100" width="824" height="824" rx="185" fill="url(#a-bg)"/></g>
+      <g clip-path="url(#sq)"><rect x="100" y="100" width="824" height="412" fill="#fff" opacity=".07"/></g>
+      <circle cx="512" cy="512" r="250" fill="none" stroke="#fff" stroke-width="58"/>
+      <path d="M512 372 V610 M402 512 L512 622 L622 512" fill="none" stroke="#fff" stroke-width="64" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <!-- B: "bump": arrow rising out of a bar, green-teal -->
+    <linearGradient id="b-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#34d399"/><stop offset="1" stop-color="#0e7a6a"/></linearGradient>
+    <symbol id="icon-b" viewBox="0 0 1024 1024">
+      <g filter="url(#shadow)"><rect x="100" y="100" width="824" height="824" rx="185" fill="url(#b-bg)"/></g>
+      <g clip-path="url(#sq)"><rect x="100" y="100" width="824" height="412" fill="#fff" opacity=".08"/></g>
+      <rect x="282" y="672" width="460" height="64" rx="32" fill="#fff" opacity=".95"/>
+      <path d="M512 610 V300 M380 432 L512 300 L644 432" fill="none" stroke="#fff" stroke-width="70" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <!-- C: package box with a count badge, dark slate + orange badge -->
+    <linearGradient id="c-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4b5563"/><stop offset="1" stop-color="#1f2937"/></linearGradient>
+    <symbol id="icon-c" viewBox="0 0 1024 1024">
+      <g filter="url(#shadow)"><rect x="100" y="100" width="824" height="824" rx="185" fill="url(#c-bg)"/></g>
+      <path d="M512 300 L712 400 V624 L512 724 L312 624 V400 Z" fill="#d6a76a"/>
+      <path d="M312 400 L512 500 L712 400 L512 300 Z" fill="#f0c58a"/>
+      <path d="M512 500 V724 L712 624 V400 Z" fill="#b9864a"/>
+      <path d="M412 350 L612 450 V520" fill="none" stroke="#8a5d2b" stroke-width="22" stroke-linejoin="round"/>
+      <circle cx="716" cy="300" r="118" fill="#ff6b3d" stroke="#1f2937" stroke-width="22"/>
+      <path d="M716 238 V346 M666 300 L716 350 L766 300" fill="none" stroke="#fff" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+  </defs>
+</svg>
+
+<section class="opt" id="opt-a">
+  <div>
+    <h2>A. Blue circle arrow (recommended)</h2>
+    <p>Same symbol as the menu bar glyph and the password panel already uses, so the app reads as one thing everywhere.
+       Strong white shape stays clear at 16 px.</p>
+    <div class="big"><svg viewBox="0 0 1024 1024"><use href="#icon-a"/></svg></div>
+  </div>
+  <div>
+    <div class="sizes">
+      <div class="tile light">
+        <div class="cell"><svg width="128" height="128" viewBox="0 0 1024 1024"><use href="#icon-a"/></svg><small>128</small></div>
+        <div class="cell"><svg width="64" height="64" viewBox="0 0 1024 1024"><use href="#icon-a"/></svg><small>64</small></div>
+        <div class="cell"><svg width="32" height="32" viewBox="0 0 1024 1024"><use href="#icon-a"/></svg><small>32</small></div>
+        <div class="cell"><svg width="16" height="16" viewBox="0 0 1024 1024"><use href="#icon-a"/></svg><small>16</small></div>
+      </div>
+      <div class="tile dark">
+        <div class="cell"><svg width="128" height="128" viewBox="0 0 1024 1024"><use href="#icon-a"/></svg><small>128</small></div>
+        <div class="cell"><svg width="64" height="64" viewBox="0 0 1024 1024"><use href="#icon-a"/></svg><small>64</small></div>
+        <div class="cell"><svg width="32" height="32" viewBox="0 0 1024 1024"><use href="#icon-a"/></svg><small>32</small></div>
+        <div class="cell"><svg width="16" height="16" viewBox="0 0 1024 1024"><use href="#icon-a"/></svg><small>16</small></div>
+      </div>
+    </div>
+    <div class="dock"><svg viewBox="0 0 1024 1024"><use href="#icon-a"/></svg></div>
+    <div class="finder"><svg viewBox="0 0 1024 1024"><use href="#icon-a"/></svg>Bumpbar</div>
+    <div class="notif"><svg viewBox="0 0 1024 1024"><use href="#icon-a"/></svg><div><b>Bumpbar</b><span>3 new updates: gh, node, rustup</span></div></div>
+  </div>
+</section>
+
+<section class="opt" id="opt-b">
+  <div>
+    <h2>B. Arrow bumping up from a bar</h2>
+    <p>Plays on the name: a version "bump" rising out of the menu bar. Green reads as "update ready". Differs from
+       the menu bar glyph, which stays a down arrow.</p>
+    <div class="big"><svg viewBox="0 0 1024 1024"><use href="#icon-b"/></svg></div>
+  </div>
+  <div>
+    <div class="sizes">
+      <div class="tile light">
+        <div class="cell"><svg width="128" height="128" viewBox="0 0 1024 1024"><use href="#icon-b"/></svg><small>128</small></div>
+        <div class="cell"><svg width="64" height="64" viewBox="0 0 1024 1024"><use href="#icon-b"/></svg><small>64</small></div>
+        <div class="cell"><svg width="32" height="32" viewBox="0 0 1024 1024"><use href="#icon-b"/></svg><small>32</small></div>
+        <div class="cell"><svg width="16" height="16" viewBox="0 0 1024 1024"><use href="#icon-b"/></svg><small>16</small></div>
+      </div>
+      <div class="tile dark">
+        <div class="cell"><svg width="128" height="128" viewBox="0 0 1024 1024"><use href="#icon-b"/></svg><small>128</small></div>
+        <div class="cell"><svg width="64" height="64" viewBox="0 0 1024 1024"><use href="#icon-b"/></svg><small>64</small></div>
+        <div class="cell"><svg width="32" height="32" viewBox="0 0 1024 1024"><use href="#icon-b"/></svg><small>32</small></div>
+        <div class="cell"><svg width="16" height="16" viewBox="0 0 1024 1024"><use href="#icon-b"/></svg><small>16</small></div>
+      </div>
+    </div>
+    <div class="dock"><svg viewBox="0 0 1024 1024"><use href="#icon-b"/></svg></div>
+    <div class="finder"><svg viewBox="0 0 1024 1024"><use href="#icon-b"/></svg>Bumpbar</div>
+    <div class="notif"><svg viewBox="0 0 1024 1024"><use href="#icon-b"/></svg><div><b>Bumpbar</b><span>3 new updates: gh, node, rustup</span></div></div>
+  </div>
+</section>
+
+<section class="opt" id="opt-c">
+  <div>
+    <h2>C. Package box with an update badge</h2>
+    <p>Says "packages" (Homebrew, npm, App Store) with an orange download badge. More detail, so it loses
+       clarity below 32 px.</p>
+    <div class="big"><svg viewBox="0 0 1024 1024"><use href="#icon-c"/></svg></div>
+  </div>
+  <div>
+    <div class="sizes">
+      <div class="tile light">
+        <div class="cell"><svg width="128" height="128" viewBox="0 0 1024 1024"><use href="#icon-c"/></svg><small>128</small></div>
+        <div class="cell"><svg width="64" height="64" viewBox="0 0 1024 1024"><use href="#icon-c"/></svg><small>64</small></div>
+        <div class="cell"><svg width="32" height="32" viewBox="0 0 1024 1024"><use href="#icon-c"/></svg><small>32</small></div>
+        <div class="cell"><svg width="16" height="16" viewBox="0 0 1024 1024"><use href="#icon-c"/></svg><small>16</small></div>
+      </div>
+      <div class="tile dark">
+        <div class="cell"><svg width="128" height="128" viewBox="0 0 1024 1024"><use href="#icon-c"/></svg><small>128</small></div>
+        <div class="cell"><svg width="64" height="64" viewBox="0 0 1024 1024"><use href="#icon-c"/></svg><small>64</small></div>
+        <div class="cell"><svg width="32" height="32" viewBox="0 0 1024 1024"><use href="#icon-c"/></svg><small>32</small></div>
+        <div class="cell"><svg width="16" height="16" viewBox="0 0 1024 1024"><use href="#icon-c"/></svg><small>16</small></div>
+      </div>
+    </div>
+    <div class="dock"><svg viewBox="0 0 1024 1024"><use href="#icon-c"/></svg></div>
+    <div class="finder"><svg viewBox="0 0 1024 1024"><use href="#icon-c"/></svg>Bumpbar</div>
+    <div class="notif"><svg viewBox="0 0 1024 1024"><use href="#icon-c"/></svg><div><b>Bumpbar</b><span>3 new updates: gh, node, rustup</span></div></div>
+  </div>
+</section>
+</body>
+</html>
