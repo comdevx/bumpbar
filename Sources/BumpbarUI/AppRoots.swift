@@ -79,13 +79,21 @@ public final class AppServices {
             ? UpdateRunner(runner: runner, broker: broker, stateStore: runStateStore, commandBuilder: QAPasswordCheck.commandBuilder)
             : UpdateRunner(runner: runner, broker: broker, stateStore: runStateStore)
         notifier = UserNotifier()
+        let persist = Self.persistsResults(arguments: arguments, environment: ProcessInfo.processInfo.environment)
         model = AppModel(checker: SourceChecker(runner: runner), runner: updater,
-                         notifier: notifier, resultsStore: resultsStore, runStateStore: runStateStore, loginItem: ServiceLoginItem())
+                         notifier: notifier, resultsStore: persist ? resultsStore : nil, runStateStore: runStateStore,
+                         loginItem: ServiceLoginItem())
         model.restoreAtLaunch()
         model.confirmQuitDuringRun = { Self.confirmQuit() }
         model.beforeTerminate = { [broker] in broker.wipe() }
         model.terminateApp = { NSApp.terminate(nil) }
         notifier.onClick = { StatusItemPopover.open() }
+    }
+
+    /// QA (`--qa-password-check`) and demo (`BUMPBAR_DEMO_ITEMS`) launches must never overwrite the real
+    /// last-results.json (they would make the next normal launch show made-up or empty results).
+    nonisolated public static func persistsResults(arguments: [String], environment: [String: String]) -> Bool {
+        !QAPasswordCheck.isRequested(arguments) && environment["BUMPBAR_DEMO_ITEMS"] == nil
     }
 
     /// Manual QA only: BUMPBAR_DEMO_ITEMS=N shows N made-up npm items without running any check.

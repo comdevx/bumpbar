@@ -302,3 +302,18 @@ struct AppShellTests {
         return u
     }
 }
+
+/// Regression (owner QA run 2026-11-26): `--qa-password-check` saved its one-item run over the real
+/// last-results.json, so the next launch showed "Everything is up to date". QA and demo modes must not persist results.
+@Suite("Results persistence by launch mode")
+struct ResultsPersistenceModeTests {
+    @Test func normalLaunchPersists() {
+        #expect(AppServices.persistsResults(arguments: ["/x/Bumpbar"], environment: [:]))
+    }
+    @Test func qaPasswordCheckDoesNotPersist() {
+        #expect(!AppServices.persistsResults(arguments: ["/x/Bumpbar", "--qa-password-check"], environment: [:]))
+    }
+    @Test func demoItemsDoNotPersist() {
+        #expect(!AppServices.persistsResults(arguments: ["/x/Bumpbar"], environment: ["BUMPBAR_DEMO_ITEMS": "40"]))
+    }
+}
