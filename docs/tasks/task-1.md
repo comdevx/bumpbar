@@ -23,7 +23,7 @@ Answer the open questions of plan milestone 1 by real runs on this Mac before an
 - Owner must be present for the password steps.
 
 ## Testing Checklist
-- [ ] Each criterion above backed by a recorded command and its output
+- [x] Each criterion above backed by a recorded command and its output
 
 ## Findings (2026-11-26, recorded runs in the session scratchpad spike-pw/ and spike-app/)
 - askpass, no tty: `SUDO_ASKPASS=<helper> sudo -A -k true` exit 0; helper called once with arg `Password:`, parent process is sudo.
@@ -39,11 +39,13 @@ Answer the open questions of plan milestone 1 by real runs on this Mac before an
 - Non-greedy `brew outdated` hides casks marked `auto_updates` even when the app never updated itself: xquartz (2.8.5 vs 2.8.6), microsoft-auto-update, cloudflare-warp, microsoft-teams, wireshark-app were all behind and not listed.
 
 ## Handoff
-- Done so far: password criteria 1-4, login item, notifications (delivered after Allow).
-- Next step (superseded, done): (b) owner runs `mas update 1356178125` in Terminal.app to tell whether "No bag entry" comes from running mas under sudo or from the App Store account/network; then choose the mas path (sudo -A mas, or a pty). (c) Homebrew -A on a real pkg cask: no pkg cask outdated today (anydesk, jupyterlab-app, neohtop, tiled are app casks; anydesk and jupyterlab-app are stale; anydesk breaks `brew info` with "invalid date or strptime format - '20260607222215'").
-- Blockers / open questions: owner input for (b).
+- Done: all criteria.
+- Next step: none (task closed).
+- Blockers / open questions: none.
 
 ## Commits
+- Findings commits on main (docs only), 2026-11-26
 
 ## Completion Notes
+All spike questions answered by real runs (see Findings). Open item moved on: none. Spike code stayed in the session scratchpad.
 

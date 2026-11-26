@@ -28,11 +28,13 @@ SwiftPM package with `BumpbarCore`: check commands per source, parsers, major-bu
 - [x] Integration run against the real tools recorded
 
 ## Handoff
-- Done so far:
-- Next step:
-- Blockers / open questions:
+- Done: all criteria.
+- Next step: task 3.
+- Blockers / open questions: none.
 
 ## Commits
+- 509436e Add BumpbarCore: source parsers, update policy, command runner, schedule math, tests
 
 ## Completion Notes
+BumpbarCore with parsers for all 7 sources, policy, argv-only runner with timeout, schedule math. Verified 2026-11-26 by me: `swift test` 82 tests / 15 suites passed; `BUMPBAR_INTEGRATION=1 swift test` 82 passed with real tools (brew 7 items + anydesk issue, npm 22, pnpm 1, rustup 2, uv 1, mas 0). Agent mutation checks: major-bump and allowlist mutations each failed tests, restored green. Deviations: installer sudo flag is nested (searched recursively); rustup check exits 100 when updates exist; child env also carries HOME/USER/LOGNAME/TMPDIR; names starting with '-' rejected. Follow-up for task 3: timeout must kill the process group. Remaining items: none.
 
