@@ -24,6 +24,11 @@ Owner-present checks (need the real Mac password; never run them without the own
 - `~/Applications/Bumpbar.app/Contents/MacOS/Bumpbar --qa-password-check`: the real app's password
   panel; report in `~/Library/Application Support/Bumpbar/qa-password-check.txt`.
 
+`Bumpbar --qa-open <settings|settings-hint|log|log-long|log-switch|password-preview|password-wrong|popover-state=NAME[>NAME2]>`
+opens that window or popover state with fixture content (NAME: list, long, many, updating, finished, empty,
+filter, more; the second state replaces the first after 12 s). Read the real frames with System Events
+(`{name, position, size} of every window`); never touches sudo or real data. Quit the running app first.
+
 `BUMPBAR_DEMO_ITEMS=N` launches the app with N made-up npm items and no checks. QA and demo
 launches never write `last-results.json`.
 
@@ -51,7 +56,8 @@ launches never write `last-results.json`.
 - The MenuBarExtra window sizes itself from the first layout pass and does not shrink afterwards:
   never measure-then-switch layouts in the popover; size scroll areas in one pass
   (`frame(maxHeight:)` + `fixedSize(vertical)`, see task 7). Off-screen tests cannot show the
-  window bug; check the real window frame via Accessibility.
+  window bug; check the real window frame via Accessibility. The window also never shrinks by itself:
+  `PopoverRoot` and the password panel attach `WindowFitter` (task 8); keep it on any new hosted window.
 - This Mac's calendar is Buddhist: tests that format dates must set a Gregorian calendar.
 - Notification authorization reads "denied" while the first permission prompt is still pending;
   do not treat it as final at first launch.

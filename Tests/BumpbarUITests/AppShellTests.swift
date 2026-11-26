@@ -317,3 +317,41 @@ struct ResultsPersistenceModeTests {
         #expect(!AppServices.persistsResults(arguments: ["/x/Bumpbar"], environment: ["BUMPBAR_DEMO_ITEMS": "40"]))
     }
 }
+
+/// `--qa-open` is a QA-only hook: it must trigger on an exact flag plus a known target only, and QA launches must
+/// never persist results.
+@Suite("QA open hook")
+struct QAOpenTests {
+    @Test func exactArgumentsOpenTheKnownTargets() {
+        #expect(QAOpen.parse(["/x/Bumpbar", "--qa-open", "settings"]) == .settings)
+        #expect(QAOpen.parse(["/x/Bumpbar", "--qa-open", "settings-hint"]) == .settingsHint)
+        #expect(QAOpen.parse(["/x/Bumpbar", "--qa-open", "log"]) == .log)
+        #expect(QAOpen.parse(["/x/Bumpbar", "--qa-open", "log-long"]) == .logLong)
+        #expect(QAOpen.parse(["/x/Bumpbar", "--qa-open", "log-switch"]) == .logSwitch)
+        #expect(QAOpen.parse(["/x/Bumpbar", "--qa-open", "password-preview"]) == .passwordPreview)
+        #expect(QAOpen.parse(["/x/Bumpbar", "--qa-open", "password-wrong"]) == .passwordWrong)
+        #expect(QAOpen.parse(["/x/Bumpbar", "--qa-open", "popover-state=many"]) == .popover(first: .many, then: nil))
+        #expect(QAOpen.parse(["/x/Bumpbar", "--qa-open", "popover-state=many>empty"]) == .popover(first: .many, then: .empty))
+    }
+
+    @Test func nothingElseTriggersIt() {
+        #expect(QAOpen.parse([]) == nil)
+        #expect(QAOpen.parse(["/x/Bumpbar"]) == nil)
+        #expect(QAOpen.parse(["/x/Bumpbar", "--qa-open"]) == nil)
+        #expect(QAOpen.parse(["/x/Bumpbar", "--qa-openx", "settings"]) == nil)
+        #expect(QAOpen.parse(["/x/Bumpbar", "qa-open", "settings"]) == nil)
+        #expect(QAOpen.parse(["/x/Bumpbar", "--qa-open", "Settings"]) == nil)
+        #expect(QAOpen.parse(["/x/Bumpbar", "--qa-open", "settings "]) == nil)
+        #expect(QAOpen.parse(["/x/Bumpbar", "--qa-open", "popover-state=nope"]) == nil)
+        #expect(QAOpen.parse(["/x/Bumpbar", "--qa-open", "popover-state=many>nope"]) == nil)
+        #expect(QAOpen.parse(["/x/Bumpbar", "--qa-open", "popover-state=many>empty>list"]) == nil)
+        #expect(QAOpen.parse(["/x/Bumpbar", "settings", "--qa-open"]) == nil)
+        #expect(!QAOpen.isRequested(["/x/Bumpbar", "--qa-open", "bogus"]))
+    }
+
+    @Test func qaOpenLaunchesDoNotPersistResults() {
+        #expect(!AppServices.persistsResults(arguments: ["/x/Bumpbar", "--qa-open", "settings"], environment: [:]))
+        #expect(!AppServices.persistsResults(arguments: ["/x/Bumpbar", "--qa-open", "popover-state=list"], environment: [:]))
+        #expect(AppServices.persistsResults(arguments: ["/x/Bumpbar", "--qa-open", "bogus"], environment: [:]))
+    }
+}

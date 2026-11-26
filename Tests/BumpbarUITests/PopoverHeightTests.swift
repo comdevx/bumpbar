@@ -12,13 +12,14 @@ struct PopoverHeightTests {
     static let maxList: CGFloat = 400
 
     /// 39 expanded items, far taller than `maxList`.
-    static func longState() -> PopoverState {
+    static var longResults: [SourceResult] {
         let brew = (1...30).map { item(.homebrewFormula, "formula\($0)", "1.0.\($0)", "1.1.\($0)") }
-        let results = [target(.homebrew, brew), target(.appStore, [Fixtures.telegram, Fixtures.magnet]),
-                       target(.npm, [Fixtures.playwrightMcp, Fixtures.firebase, Fixtures.playwright, Fixtures.npmMajor, Fixtures.nestMajor]),
-                       target(.macOS, [Fixtures.macTahoe, Fixtures.mac27])]
-        return Fixtures.model(results: results).popoverState
+        return [target(.homebrew, brew), target(.appStore, [Fixtures.telegram, Fixtures.magnet]),
+                target(.npm, [Fixtures.playwrightMcp, Fixtures.firebase, Fixtures.playwright, Fixtures.npmMajor, Fixtures.nestMajor]),
+                target(.macOS, [Fixtures.macTahoe, Fixtures.mac27])]
     }
+
+    static func longState() -> PopoverState { Fixtures.model(results: longResults).popoverState }
 
     static func settle() {
         for _ in 0..<5 { RunLoop.current.run(until: Date().addingTimeInterval(0.05)) }

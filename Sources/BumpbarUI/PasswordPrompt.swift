@@ -7,7 +7,7 @@ import BumpbarCore
 @Observable
 public final class PasswordPromptModel {
     public let itemName: String
-    public let wrongPassword: Bool
+    public internal(set) var wrongPassword: Bool
     public let attempt: Int
     public let userName: String
     public let detail: String
@@ -156,7 +156,16 @@ public final class PanelPromptPresenter: PromptPresenter {
 
     public func present(_ model: PasswordPromptModel) {
         close()
-        let host = NSHostingView(rootView: PasswordPromptView(model: model))
+        let panel = Self.makePanel(for: model)
+        panel.center()
+        self.panel = panel
+        NSApp.activate(ignoringOtherApps: true)
+        panel.makeKeyAndOrderFront(nil)
+    }
+
+    /// The configured, not yet shown panel for `model`.
+    static func makePanel(for model: PasswordPromptModel) -> NSPanel {
+        let host = NSHostingView(rootView: PasswordPromptView(model: model).background(WindowFitter()))
         host.setFrameSize(host.fittingSize)
         let panel = PromptPanel(contentRect: NSRect(origin: .zero, size: host.fittingSize),
                                 styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false)
@@ -171,10 +180,7 @@ public final class PanelPromptPresenter: PromptPresenter {
         panel.hidesOnDeactivate = false
         panel.isReleasedWhenClosed = false
         panel.contentView = host
-        panel.center()
-        self.panel = panel
-        NSApp.activate(ignoringOtherApps: true)
-        panel.makeKeyAndOrderFront(nil)
+        return panel
     }
 
     public func close() {

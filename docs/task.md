@@ -9,3 +9,4 @@
 | 5 | App bundle, login item, schedule, notifications, end-to-end runs | ✅ | [task-5](tasks/task-5.md) |
 | 6 | Project CLAUDE.md and README | ✅ | [task-6](tasks/task-6.md) |
 | 7 | Bug: popover window taller than its content | ✅ | [task-7](tasks/task-7.md) |
+| 8 | Bug sweep: window frames that do not follow content (popover shrink, password panel) | ✅ | [task-8](tasks/task-8.md) |

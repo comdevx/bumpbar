@@ -637,3 +637,11 @@ public final class AppModel {
         return a
     }
 }
+
+// MARK: - QA hooks (`--qa-open`; see QAOpen)
+
+extension AppModel {
+    func qaResetViews() { expandedMore = []; expandedMajor = [] }
+    func qaSetRunNote(_ note: String?) { runNote = note }
+    func qaSetViewedLog(_ content: LogContent?) { viewedLog = content }
+}

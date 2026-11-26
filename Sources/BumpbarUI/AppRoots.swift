@@ -16,6 +16,7 @@ public struct PopoverRoot: View {
                 openSettings: { [openWindow] in NSApp.activate(ignoringOtherApps: true); openWindow(id: WindowID.settings) },
                 openLog: { [openWindow] in NSApp.activate(ignoringOtherApps: true); openWindow(id: WindowID.log) }),
             maxListHeight: max(240, (NSScreen.main?.visibleFrame.height ?? 900) * 0.75 - 140))
+        .background(WindowFitter())
     }
 }
 
@@ -45,9 +46,12 @@ public struct LogWindowRoot: View {
 /// Menu bar label of the app.
 public struct MenuBarLabel: View {
     let model: AppModel
+    @Environment(\.openWindow) private var openWindow
     public init(model: AppModel) { self.model = model }
     public var body: some View {
         MenuBarIconView(state: model.iconState, badge: model.iconBadge, foreground: .primary)
+            // `--qa-open` launches only: the label exists right after launch and carries `openWindow`.
+            .onAppear { [openWindow] in AppServices.shared.qaOpenWindows { openWindow(id: $0) } }
     }
 }
 
@@ -64,10 +68,14 @@ public final class AppServices {
     private let resultsStore = ResultsStore()
     private let runner: ProcessRunner
     private let qa: Bool
+    private let qaOpen: QAOpen.Target?
+    private var qaPresenter: PanelPromptPresenter?
+    private var qaOpened = false
 
     private init() {
         let arguments = CommandLine.arguments
         qa = QAPasswordCheck.isRequested(arguments)
+        qaOpen = QAOpen.parse(arguments)
         runner = ProcessRunner()
         let askpass = (Bundle.main.executableURL?.deletingLastPathComponent() ?? URL(fileURLWithPath: "/"))
             .appendingPathComponent("bumpbar-askpass").path
@@ -79,21 +87,25 @@ public final class AppServices {
             ? UpdateRunner(runner: runner, broker: broker, stateStore: runStateStore, commandBuilder: QAPasswordCheck.commandBuilder)
             : UpdateRunner(runner: runner, broker: broker, stateStore: runStateStore)
         notifier = UserNotifier()
+        // QA window launches use their own defaults domain and a login item stand-in: nothing real is touched.
+        let qaDefaults = qaOpen == nil ? nil : UserDefaults(suiteName: "com.local.bumpbar.qa-open")
+        if let qaDefaults { qaDefaults.removePersistentDomain(forName: "com.local.bumpbar.qa-open") }
         let persist = Self.persistsResults(arguments: arguments, environment: ProcessInfo.processInfo.environment)
         model = AppModel(checker: SourceChecker(runner: runner), runner: updater,
+                         defaults: qaDefaults ?? .standard,
                          notifier: notifier, resultsStore: persist ? resultsStore : nil, runStateStore: runStateStore,
-                         loginItem: ServiceLoginItem())
-        model.restoreAtLaunch()
+                         loginItem: qaOpen == nil ? ServiceLoginItem() : QALoginItem())
+        if qaOpen == nil { model.restoreAtLaunch() }
         model.confirmQuitDuringRun = { Self.confirmQuit() }
         model.beforeTerminate = { [broker] in broker.wipe() }
         model.terminateApp = { NSApp.terminate(nil) }
         notifier.onClick = { StatusItemPopover.open() }
     }
 
-    /// QA (`--qa-password-check`) and demo (`BUMPBAR_DEMO_ITEMS`) launches must never overwrite the real
+    /// QA (`--qa-password-check`, `--qa-open`) and demo (`BUMPBAR_DEMO_ITEMS`) launches must never overwrite the real
     /// last-results.json (they would make the next normal launch show made-up or empty results).
     nonisolated public static func persistsResults(arguments: [String], environment: [String: String]) -> Bool {
-        !QAPasswordCheck.isRequested(arguments) && environment["BUMPBAR_DEMO_ITEMS"] == nil
+        !QAPasswordCheck.isRequested(arguments) && !QAOpen.isRequested(arguments) && environment["BUMPBAR_DEMO_ITEMS"] == nil
     }
 
     /// Manual QA only: BUMPBAR_DEMO_ITEMS=N shows N made-up npm items without running any check.
@@ -106,6 +118,7 @@ public final class AppServices {
 
     /// Called once the app finished launching.
     public func start() {
+        if let qaOpen { startQAOpen(qaOpen); return }
         notifier.requestAuthorization()
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [model] _ in
             Task { @MainActor in await model.handleWake() }
@@ -148,6 +161,66 @@ public final class AppServices {
             qaPrompter?.zero()
             try? await Task.sleep(for: .seconds(3))
             model.requestQuit()
+        }
+    }
+}
+
+// MARK: - QA open (`--qa-open`)
+
+extension AppServices {
+    /// Applies the fixture state of the requested target; windows are opened by `qaOpenWindows` once SwiftUI is ready.
+    fileprivate func startQAOpen(_ target: QAOpen.Target) {
+        switch target {
+        case .popover(let first, let then):
+            model.qaApply(first)
+            if let then {
+                DispatchQueue.main.asyncAfter(deadline: .now() + QAOpen.popoverStepSeconds) { [model] in
+                    MainActor.assumeIsolated { model.qaApply(then) }
+                }
+            }
+        case .passwordPreview, .passwordWrong:
+            let preview = QAFixtures.passwordModel()
+            let presenter = PanelPromptPresenter()
+            qaPresenter = presenter
+            preview.onFinish = { [weak self] _ in MainActor.assumeIsolated { self?.qaPresenter?.close() } }
+            presenter.present(preview)
+            if target == .passwordWrong {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1) { MainActor.assumeIsolated { preview.wrongPassword = true } }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 6) { MainActor.assumeIsolated { preview.wrongPassword = false } }
+            }
+        case .settings, .settingsHint, .log, .logLong, .logSwitch:
+            break
+        }
+    }
+
+    /// Opens the settings or log window of the requested target (called from the menu bar label once it appears).
+    func qaOpenWindows(_ open: (String) -> Void) {
+        guard let qaOpen, !qaOpened else { return }
+        switch qaOpen {
+        case .settings:
+            qaOpened = true
+            model.qaApply(.list)
+            NSApp.activate(ignoringOtherApps: true); open(WindowID.settings)
+        case .settingsHint:
+            qaOpened = true
+            model.qaApply(.list)
+            NSApp.activate(ignoringOtherApps: true); open(WindowID.settings)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [model] in
+                MainActor.assumeIsolated { model.setOpenAtLogin(true) }
+            }
+        case .log, .logLong:
+            qaOpened = true
+            model.qaSetViewedLog(QAFixtures.logContent(extraLines: qaOpen == .logLong ? 400 : 0))
+            NSApp.activate(ignoringOtherApps: true); open(WindowID.log)
+        case .logSwitch:
+            qaOpened = true
+            let tall = QAFixtures.logContent(command: QAFixtures.longCommand)
+            var short = QAFixtures.logContent(); short.title = "playwright: update failed (short)"
+            model.qaSetViewedLog(tall)
+            NSApp.activate(ignoringOtherApps: true); open(WindowID.log)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [model] in MainActor.assumeIsolated { model.qaSetViewedLog(short) } }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [model] in MainActor.assumeIsolated { model.qaSetViewedLog(tall) } }
+        default: break
         }
     }
 }
