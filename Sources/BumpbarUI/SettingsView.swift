@@ -13,7 +13,9 @@ public struct SettingsView: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             section("General") {
-                row("Open at login", last: true) { toggle($model.openAtLogin) }
+                row("Open at login", hint: model.loginHint, last: true) {
+                    toggle(Binding(get: { model.openAtLogin }, set: { model.setOpenAtLogin($0) }))
+                }
             }
             section("Checking") {
                 row("Check daily at", minHeight: 37) { timeSelect }

@@ -90,6 +90,7 @@ public enum FooterState: Equatable, Sendable {
 public struct PopoverActions: Sendable {
     public var checkNow: @Sendable @MainActor () -> Void = {}
     public var openSettings: @Sendable @MainActor () -> Void = {}
+    public var quit: @Sendable @MainActor () -> Void = {}
     public var updateItem: @Sendable @MainActor (String) -> Void = { _ in }
     public var updateGroup: @Sendable @MainActor (String) -> Void = { _ in }
     public var updateAll: @Sendable @MainActor () -> Void = {}

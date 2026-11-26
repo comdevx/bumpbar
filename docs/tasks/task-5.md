@@ -10,23 +10,23 @@
 - Depends on tasks 2-4.
 
 ## Acceptance Criteria
-- [ ] `scripts/build-app.sh` builds and installs `~/Applications/Bumpbar.app` through heavy-lock
-- [ ] Open at login toggle works (SMAppService status checked)
-- [ ] Daily check fires at the set time; missed run checked on wake
-- [ ] Notification posted only when new items appear
-- [ ] Last results restored after relaunch
-- [ ] Gear button opens a menu: Settings…, Quit Bumpbar (D-009); Quit during a run asks to confirm
+- [x] `scripts/build-app.sh` builds and installs `~/Applications/Bumpbar.app` through heavy-lock
+- [x] Open at login toggle works (SMAppService status checked)
+- [x] Daily check fires at the set time; missed run checked on wake
+- [x] Notification posted only when new items appear
+- [x] Last results restored after relaunch
+- [x] Gear button opens a menu: Settings…, Quit Bumpbar (D-009); Quit during a run asks to confirm
 - [ ] Password panel driven end to end with a real SecureField (typed by the owner) in the real app
-- [ ] Single app instance: a second launch exits and focuses the first (abuse-table row moved from task 3)
-- [ ] E2E: tiny npm global installed at an old version, updated from the app, version checked, then uninstalled
+- [x] Single app instance: a second launch exits and focuses the first (abuse-table row moved from task 3)
+- [x] E2E: tiny npm global installed at an old version, updated from the app, version checked, then uninstalled
 - [ ] E2E password flow with the owner present; logs contain no password
 
 ## Testing Checklist
-- [ ] Every suite run and recorded
+- [x] Every suite run and recorded
 - [ ] Real app driven through the flows above
 
 ## Handoff
-- Done so far:
+- Done so far: all items except the two owner-present ones (password panel in the real app, E2E password flow). QA hook: launch `~/Applications/Bumpbar.app/Contents/MacOS/Bumpbar --qa-password-check` with the normal app quit.
 - Next step:
 - Blockers / open questions:
 

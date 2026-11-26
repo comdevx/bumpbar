@@ -62,14 +62,28 @@ public final class AppModel {
     @ObservationIgnored private let now: @Sendable () -> Date
     @ObservationIgnored private let calendar: Calendar
     @ObservationIgnored public let currentMacOSVersion: String
-    /// Hooks for the app shell (notifications, persistence): task 5.
-    @ObservationIgnored public var onCheckFinished: (@MainActor ([SourceResult]) -> Void)?
+    @ObservationIgnored private let notifier: (any Notifying)?
+    @ObservationIgnored private let resultsStore: ResultsStore?
+    @ObservationIgnored private let runStateStore: RunStateStore?
+    @ObservationIgnored private let loginItem: (any LoginItemControlling)?
+    /// Pause after a wake before checking (the network needs a moment). Tests pass 0.
+    @ObservationIgnored private let wakeDelay: TimeInterval
+    /// App shell hooks for quitting: confirm while a run is active, wipe secrets, terminate.
+    @ObservationIgnored public var confirmQuitDuringRun: @MainActor () -> Bool = { true }
+    @ObservationIgnored public var beforeTerminate: @MainActor () -> Void = {}
+    @ObservationIgnored public var terminateApp: @MainActor () -> Void = {}
+    @ObservationIgnored private var scheduleTimer: Timer?
+    @ObservationIgnored private var schedulingStarted = false
     @ObservationIgnored private var runTask: Task<Void, Never>?
 
     // MARK: Check results
     public private(set) var results: [CheckTarget: SourceResult] = [:]
     public private(set) var lastChecked: Date?
     public private(set) var isChecking = false
+    /// Next daily check (nil until scheduling starts).
+    public private(set) var nextScheduledRun: Date?
+    public private(set) var loginStatus: LoginItemStatus = .notRegistered
+    public private(set) var loginError: String?
 
     // MARK: Run progress
     public private(set) var runItems: [ItemRunState] = []
@@ -86,10 +100,14 @@ public final class AppModel {
     public private(set) var expandedMajor: Set<UpdateGroup> = []
 
     // MARK: Settings (UserDefaults-backed)
-    public var openAtLogin: Bool { didSet { defaults.set(openAtLogin, forKey: Keys.openAtLogin) } }
+    /// With a real login item this mirrors `SMAppService` (change it with `setOpenAtLogin`); without one it is a plain setting.
+    public var openAtLogin: Bool { didSet { if loginItem == nil { defaults.set(openAtLogin, forKey: Keys.openAtLogin) } } }
     public var notifyOnNew: Bool { didSet { defaults.set(notifyOnNew, forKey: Keys.notify) } }
     public var dailyTime: DailyTime {
-        didSet { defaults.set(dailyTime.hour, forKey: Keys.hour); defaults.set(dailyTime.minute, forKey: Keys.minute) }
+        didSet {
+            defaults.set(dailyTime.hour, forKey: Keys.hour); defaults.set(dailyTime.minute, forKey: Keys.minute)
+            if schedulingStarted { armTimer() }
+        }
     }
     public private(set) var disabledSources: Set<SourceToggle> {
         didSet { defaults.set(disabledSources.map(\.rawValue).sorted(), forKey: Keys.disabledSources) }
@@ -108,6 +126,8 @@ public final class AppModel {
         system: any SystemActions = WorkspaceSystemActions(), logReader: any LogReading = FileLogReader(),
         defaults: UserDefaults = .standard, now: @escaping @Sendable () -> Date = { Date() },
         calendar: Calendar = .current,
+        notifier: (any Notifying)? = nil, resultsStore: ResultsStore? = nil, runStateStore: RunStateStore? = nil,
+        loginItem: (any LoginItemControlling)? = nil, wakeDelay: TimeInterval = 10,
         currentMacOSVersion: String = {
             let v = ProcessInfo.processInfo.operatingSystemVersion
             return "\(v.majorVersion).\(v.minorVersion).\(v.patchVersion)"
@@ -115,7 +135,10 @@ public final class AppModel {
     ) {
         self.checker = checker; self.runner = runner; self.system = system; self.logReader = logReader
         self.defaults = defaults; self.now = now; self.calendar = calendar; self.currentMacOSVersion = currentMacOSVersion
-        openAtLogin = defaults.object(forKey: Keys.openAtLogin) as? Bool ?? false
+        self.notifier = notifier; self.resultsStore = resultsStore; self.runStateStore = runStateStore
+        self.loginItem = loginItem; self.wakeDelay = wakeDelay
+        openAtLogin = loginItem.map { $0.status == .enabled } ?? defaults.object(forKey: Keys.openAtLogin) as? Bool ?? false
+        if let loginItem { loginStatus = loginItem.status }
         notifyOnNew = defaults.object(forKey: Keys.notify) as? Bool ?? true
         dailyTime = DailyTime(hour: defaults.object(forKey: Keys.hour) as? Int ?? 9, minute: defaults.object(forKey: Keys.minute) as? Int ?? 0)
         disabledSources = Set((defaults.stringArray(forKey: Keys.disabledSources) ?? []).compactMap(SourceToggle.init(rawValue:)))
@@ -348,13 +371,118 @@ public final class AppModel {
         guard !isChecking, !isRunning else { return }
         guard await runner.beginCheck() else { return }
         isChecking = true
+        let previous = results.isEmpty && lastChecked == nil ? nil : Array(results.values)
         let fresh = await checker.checkAll(enabledTargets)
         for r in fresh { results[r.target] = r }
         lastChecked = now()
         runNote = nil
         isChecking = false
         await runner.endCheck()
-        onCheckFinished?(fresh)
+        persistResults()
+        notifyNewItems(previous: previous, fresh: fresh)
+        if schedulingStarted { armTimer() }
+    }
+
+    private func persistResults() {
+        resultsStore?.save(StoredResults(checkedAt: lastChecked, results: CheckTarget.allCases.compactMap { results[$0] }))
+    }
+
+    private func notifyNewItems(previous: [SourceResult]?, fresh: [SourceResult]) {
+        guard notifyOnNew, let notifier else { return }
+        let new = NewItems.diff(previous: previous, current: fresh)
+        if let m = NewItems.message(for: new) { notifier.post(title: m.title, body: m.body) }
+    }
+
+    // MARK: Launch, schedule, wake
+
+    /// Loads the last results and turns items a killed run left unfinished into Interrupted. Call once at launch.
+    public func restoreAtLaunch() {
+        if let stored = resultsStore?.load() {
+            setResults(stored.results, checkedAt: stored.checkedAt)
+        }
+        if let interrupted = runStateStore?.recoverInterrupted(), !interrupted.isEmpty {
+            restoreRun(items: interrupted, running: false)
+            runNote = "Last run was interrupted"
+            for st in interrupted { loadTail(st) }
+        }
+    }
+
+    /// Starts the daily timer and checks right away when a scheduled run was missed (app was not running).
+    public func startScheduling() async {
+        schedulingStarted = true
+        armTimer()
+        await checkIfMissed()
+    }
+
+    /// Next run from the core schedule math; the timer is recomputed after every check, wake and time change.
+    public func armTimer() {
+        scheduleTimer?.invalidate()
+        let next = Schedule.nextRun(after: now(), at: dailyTime, calendar: calendar)
+        nextScheduledRun = next
+        let timer = Timer(fire: next, interval: 0, repeats: false) { [weak self] _ in
+            Task { @MainActor in await self?.scheduledRunFired() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        scheduleTimer = timer
+    }
+
+    /// The daily timer fired.
+    public func scheduledRunFired() async {
+        await checkNow()
+        if schedulingStarted { armTimer() }
+    }
+
+    /// True when the last check is older than the latest scheduled time that already passed.
+    public var checkIsMissed: Bool {
+        Schedule.isRunMissed(lastRun: lastChecked, now: now(), scheduled: dailyTime, calendar: calendar)
+    }
+
+    private func checkIfMissed() async {
+        if checkIsMissed { await checkNow() }
+    }
+
+    /// `NSWorkspace.didWakeNotification`: timers do not advance during sleep, so recompute and catch up.
+    public func handleWake() async {
+        if schedulingStarted { armTimer() }
+        guard checkIsMissed else { return }
+        if wakeDelay > 0 { try? await Task.sleep(for: .seconds(wakeDelay)) }
+        await checkIfMissed()
+    }
+
+    // MARK: Login item
+
+    public func refreshLoginStatus() {
+        guard let loginItem else { return }
+        loginStatus = loginItem.status
+        openAtLogin = loginStatus == .enabled
+    }
+
+    public func setOpenAtLogin(_ on: Bool) {
+        guard let loginItem else { openAtLogin = on; return }
+        loginError = nil
+        do {
+            if on { try loginItem.register() } else { try loginItem.unregister() }
+        } catch {
+            loginError = error.localizedDescription
+        }
+        refreshLoginStatus()
+        if on && loginStatus == .requiresApproval { loginItem.openLoginItemsSettings() }
+    }
+
+    /// Short note beside the toggle when the system needs the owner's approval or the call failed.
+    public var loginHint: String? {
+        if loginStatus == .requiresApproval { return "(approve in System Settings > Login Items)" }
+        if loginError != nil { return "(could not change)" }
+        return nil
+    }
+
+    // MARK: Quit
+
+    /// Gear menu "Quit Bumpbar" (D-009). While a run is active the owner must confirm.
+    public func requestQuit() {
+        if QuitPolicy.decide(isRunning: isRunning) == .confirm, !confirmQuitDuringRun() { return }
+        beforeTerminate()
+        terminateApp()
     }
 
     /// Shows a run that is not driven by this model (state restored at launch, previews, tests).
@@ -422,6 +550,7 @@ public final class AppModel {
         if skipped > 0 { parts.append("\(skipped) skipped") }
         runNote = parts.joined(separator: " · ") + (summary.stopped ? " · stopped" : "")
         isRunning = false; stopRequested = false; runFinished = true
+        persistResults()
     }
 
     private func loadTail(_ st: ItemRunState) {
@@ -488,6 +617,7 @@ public final class AppModel {
         var a = PopoverActions()
         a.checkNow = { [weak self] in Task { await self?.checkNow() } }
         a.openSettings = openSettings
+        a.quit = { [weak self] in self?.requestQuit() }
         a.updateItem = { [weak self] id in Task { await self?.update(itemID: id) } }
         a.updateGroup = { [weak self] id in Task { await self?.updateGroup(id) } }
         a.updateAll = { [weak self] in Task { await self?.updateAll() } }

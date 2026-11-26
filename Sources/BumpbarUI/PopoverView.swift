@@ -45,11 +45,24 @@ public struct PopoverView: View {
             iconButton(busy: state.isBusy, symbol: "arrow.clockwise", help: "Check now", action: actions.checkNow)
                 .disabled(state.isBusy)
                 .measured("refresh")
-            iconButton(busy: false, symbol: "gearshape", help: "Settings", action: actions.openSettings)
-                .measured("settings")
+            gearMenu.measured("settings")
         }
         .padding(.top, 12).padding(.trailing, 12).padding(.bottom, 10).padding(.leading, 14)
         .measured("hdr")
+    }
+
+    /// Gear button: a small menu with Settings and Quit (D-009).
+    private var gearMenu: some View {
+        Menu {
+            Button("Settings…") { actions.openSettings() }
+            Divider()
+            Button("Quit Bumpbar") { actions.quit() }
+        } label: {
+            Image(systemName: "gearshape").font(.system(size: 13, weight: .regular)).foregroundStyle(theme.fg2)
+                .frame(width: 26, height: 26).contentShape(Rectangle())
+        }
+        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+        .help("Settings")
     }
 
     private func iconButton(busy: Bool, symbol: String, help: String, action: @escaping @MainActor () -> Void) -> some View {

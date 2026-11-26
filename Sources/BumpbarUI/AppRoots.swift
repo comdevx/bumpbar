@@ -51,22 +51,95 @@ public struct MenuBarLabel: View {
     }
 }
 
-/// Wires the real core objects into an `AppModel`.
+/// The real objects of the running app, created once (the single-instance check runs before this is touched).
 @MainActor
-public enum AppFactory {
-    public static func makeModel() -> AppModel {
-        let runner = ProcessRunner()
-        let checker = SourceChecker(runner: runner)
+public final class AppServices {
+    public static let shared = AppServices()
+
+    public let model: AppModel
+    public let broker: PasswordBroker
+    public let notifier: UserNotifier
+    private let qaPrompter: CapturingPrompter?
+    private let runStateStore = RunStateStore()
+    private let resultsStore = ResultsStore()
+    private let runner: ProcessRunner
+    private let qa: Bool
+
+    private init() {
+        let arguments = CommandLine.arguments
+        qa = QAPasswordCheck.isRequested(arguments)
+        runner = ProcessRunner()
         let askpass = (Bundle.main.executableURL?.deletingLastPathComponent() ?? URL(fileURLWithPath: "/"))
             .appendingPathComponent("bumpbar-askpass").path
-        let broker = PasswordBroker(prompter: PasswordPromptController(), askpassPath: askpass)
-        let updater = UpdateRunner(runner: runner, broker: broker, stateStore: RunStateStore())
-        let model = AppModel(checker: checker, runner: updater)
-        // Manual QA only: BUMPBAR_DEMO_ITEMS=N shows N made-up npm items without running any check.
-        if let n = ProcessInfo.processInfo.environment["BUMPBAR_DEMO_ITEMS"].flatMap(Int.init), n > 0 {
-            let items = (1...n).map { UpdateItem(source: .npm, name: "demo-tool-\($0)", currentVersion: "1.0.\($0)", latestVersion: "1.1.\($0)") }
-            model.setResults([SourceResult(target: .npm, items: items)], checkedAt: Date())
+        let controller = PasswordPromptController()
+        let prompter: PasswordPrompter
+        if qa { let c = CapturingPrompter(wrapping: controller); qaPrompter = c; prompter = c } else { qaPrompter = nil; prompter = controller }
+        broker = PasswordBroker(prompter: prompter, askpassPath: askpass)
+        let updater = qa
+            ? UpdateRunner(runner: runner, broker: broker, stateStore: runStateStore, commandBuilder: QAPasswordCheck.commandBuilder)
+            : UpdateRunner(runner: runner, broker: broker, stateStore: runStateStore)
+        notifier = UserNotifier()
+        model = AppModel(checker: SourceChecker(runner: runner), runner: updater,
+                         notifier: notifier, resultsStore: resultsStore, runStateStore: runStateStore, loginItem: ServiceLoginItem())
+        model.restoreAtLaunch()
+        model.confirmQuitDuringRun = { Self.confirmQuit() }
+        model.beforeTerminate = { [broker] in broker.wipe() }
+        model.terminateApp = { NSApp.terminate(nil) }
+        notifier.onClick = { StatusItemPopover.open() }
+    }
+
+    /// Manual QA only: BUMPBAR_DEMO_ITEMS=N shows N made-up npm items without running any check.
+    private func applyDemoItems() -> Bool {
+        guard let n = ProcessInfo.processInfo.environment["BUMPBAR_DEMO_ITEMS"].flatMap(Int.init), n > 0 else { return false }
+        let items = (1...n).map { UpdateItem(source: .npm, name: "demo-tool-\($0)", currentVersion: "1.0.\($0)", latestVersion: "1.1.\($0)") }
+        model.setResults([SourceResult(target: .npm, items: items)], checkedAt: Date())
+        return true
+    }
+
+    /// Called once the app finished launching.
+    public func start() {
+        notifier.requestAuthorization()
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [model] _ in
+            Task { @MainActor in await model.handleWake() }
         }
-        return model
+        if qa { runQA(); return }
+        let demo = applyDemoItems()
+        Task { @MainActor in
+            if demo { return }
+            await self.model.startScheduling()
+        }
+    }
+
+    private static func confirmQuit() -> Bool {
+        NSApp.activate(ignoringOtherApps: true)
+        let alert = NSAlert()
+        alert.messageText = "Updates are running"
+        alert.informativeText = "Quit Bumpbar now? The update that is running may be left unfinished."
+        alert.addButton(withTitle: "Keep Running")
+        alert.addButton(withTitle: "Quit")
+        return alert.runModal() == .alertSecondButtonReturn
+    }
+
+    // MARK: QA password check
+
+    private func runQA() {
+        model.setResults([SourceResult(target: .homebrew, items: [QAPasswordCheck.item])], checkedAt: Date())
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(1))
+            await model.update(itemID: QAPasswordCheck.item.id)
+            let st = model.runItems.first
+            let statusText: String = switch st?.status { case .done?: "done"; case nil: "none"; case let s?: "\(s)" }
+            let typed = qaPrompter?.lastTyped ?? []
+            let roots = [LogStore.defaultDirectory, RunStateStore.defaultDirectory.appendingPathComponent("run-state.json"),
+                         RunStateStore.defaultDirectory.appendingPathComponent("last-results.json")]
+            let leaks = QAPasswordCheck.filesContaining(typed, under: roots)
+            let text = QAPasswordCheck.report(status: statusText, logPath: st?.logPath, promptCount: qaPrompter?.promptCount ?? 0,
+                                              typed: !typed.isEmpty, leaks: leaks, scanned: roots)
+            try? FileManager.default.createDirectory(at: QAPasswordCheck.reportURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? text.write(to: QAPasswordCheck.reportURL, atomically: true, encoding: .utf8)
+            qaPrompter?.zero()
+            try? await Task.sleep(for: .seconds(3))
+            model.requestQuit()
+        }
     }
 }

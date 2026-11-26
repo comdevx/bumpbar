@@ -6,6 +6,10 @@ public struct RunSnapshot: Codable, Equatable, Sendable {
     public var startedAt: Date
     public var items: [ItemRunState]
     public var finished: Bool
+
+    public init(runID: String, startedAt: Date, items: [ItemRunState], finished: Bool) {
+        self.runID = runID; self.startedAt = startedAt; self.items = items; self.finished = finished
+    }
 }
 
 public struct RunStateStore: Sendable {
