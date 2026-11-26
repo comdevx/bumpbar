@@ -1,0 +1,105 @@
+{
+  "formulae": [
+    {
+      "name": "container",
+      "installed_versions": [
+        "1.7.1_2"
+      ],
+      "current_version": "1.7.1_3",
+      "pinned": false,
+      "pinned_version": null
+    },
+    {
+      "name": "container-compose",
+      "installed_versions": [
+        "1.2.0"
+      ],
+      "current_version": "1.3.0",
+      "pinned": false,
+      "pinned_version": null
+    },
+    {
+      "name": "doctl",
+      "installed_versions": [
+        "2.9.0"
+      ],
+      "current_version": "2.10.0",
+      "pinned": false,
+      "pinned_version": null
+    },
+    {
+      "name": "ggml",
+      "installed_versions": [
+        "1.0.0"
+      ],
+      "current_version": "1.1.0",
+      "pinned": false,
+      "pinned_version": null
+    },
+    {
+      "name": "gh",
+      "installed_versions": [
+        "2.105.0"
+      ],
+      "current_version": "2.106.0",
+      "pinned": false,
+      "pinned_version": null
+    },
+    {
+      "name": "glib",
+      "installed_versions": [
+        "2.90.1"
+      ],
+      "current_version": "2.90.2",
+      "pinned": false,
+      "pinned_version": null
+    },
+    {
+      "name": "xcodegen",
+      "installed_versions": [
+        "2.48.0"
+      ],
+      "current_version": "2.49.0",
+      "pinned": false,
+      "pinned_version": null
+    }
+  ],
+  "casks": [
+    {
+      "name": "anydesk",
+      "installed_versions": [
+        "9.7.0"
+      ],
+      "current_version": "9.8.1",
+      "pinned": false,
+      "pinned_version": null
+    },
+    {
+      "name": "jupyterlab-app",
+      "installed_versions": [
+        "4.2.5-1"
+      ],
+      "current_version": "4.6.3-1",
+      "pinned": false,
+      "pinned_version": null
+    },
+    {
+      "name": "neohtop",
+      "installed_versions": [
+        "1.2.0"
+      ],
+      "current_version": "1.3.0",
+      "pinned": false,
+      "pinned_version": null
+    },
+    {
+      "name": "tiled",
+      "installed_versions": [
+        "1.11.2"
+      ],
+      "current_version": "1.12.2",
+      "pinned": false,
+      "pinned_version": null
+    }
+  ]
+}

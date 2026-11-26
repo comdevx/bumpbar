@@ -1,0 +1,74 @@
+{
+  "formulae": [],
+  "casks": [
+    {
+      "token": "neohtop",
+      "full_token": "neohtop",
+      "old_tokens": [],
+      "tap": "homebrew/cask",
+      "name": [
+        "NeoHtop"
+      ],
+      "desc": "Htop on steroids",
+      "homepage": "https://abdenasser.github.io/neohtop/",
+      "url": "https://github.com/Abdenasser/neohtop/releases/download/v1.3.0/silicon-NeoHtop_1.3.0_aarch64.dmg",
+      "url_specs": {},
+      "version": "1.3.0",
+      "autobump": true,
+      "no_autobump_message": null,
+      "skip_livecheck": false,
+      "installed": "1.2.0",
+      "installed_time": 1753172886,
+      "bundle_version": null,
+      "bundle_short_version": null,
+      "pinned": false,
+      "pinned_version": null,
+      "outdated": true,
+      "sha256": "f631f1cd7aea3d6536ea790bf8bd75ddbcbb1461bbff1851e129db6d50487c53",
+      "artifacts": [
+        {
+          "app": [
+            "NeoHtop.app"
+          ],
+          "target": "/Applications/NeoHtop.app"
+        },
+        {
+          "zap": [
+            {
+              "trash": [
+                "~/Library/Application Support/com.neohtop.dev",
+                "~/Library/Caches/com.neohtop.dev",
+                "~/Library/WebKit/com.neohtop.dev"
+              ]
+            }
+          ]
+        }
+      ],
+      "caveats": null,
+      "caveats_rosetta": null,
+      "depends_on": {},
+      "conflicts_with": null,
+      "container": null,
+      "rename": [],
+      "auto_updates": null,
+      "deprecated": false,
+      "deprecation_date": null,
+      "deprecation_reason": null,
+      "deprecation_replacement_formula": null,
+      "deprecation_replacement_cask": null,
+      "deprecate_args": null,
+      "disabled": false,
+      "disable_date": null,
+      "disable_reason": null,
+      "disable_replacement_formula": null,
+      "disable_replacement_cask": null,
+      "disable_args": null,
+      "tap_git_head": "c953b3a6f782a9e29a454d49a84f284389dc5c09",
+      "languages": [],
+      "ruby_source_path": "Casks/n/neohtop.rb",
+      "ruby_source_checksum": {
+        "sha256": "03573a326ab98d1f73967d84c9bb809bdc91721ea06a81447f0bff85c5e0d9c8"
+      }
+    }
+  ]
+}

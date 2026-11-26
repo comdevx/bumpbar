@@ -1,0 +1,189 @@
+{
+  "formulae": [],
+  "casks": [
+    {
+      "token": "adobe-creative-cloud",
+      "full_token": "adobe-creative-cloud",
+      "old_tokens": [],
+      "tap": "homebrew/cask",
+      "name": [
+        "Adobe Creative Cloud"
+      ],
+      "desc": "Collection of apps and services for photography, design, video, web, and UX",
+      "homepage": "https://www.adobe.com/creativecloud.html",
+      "url": "https://ccmdls.adobe.com/AdobeProducts/StandaloneBuilds/ACCC/ESD/6.11.0/478.6/macarm64/ACCCx6_11_0_478_6.dmg",
+      "url_specs": {},
+      "version": "6.11.0.478.6",
+      "autobump": true,
+      "no_autobump_message": null,
+      "skip_livecheck": false,
+      "installed": null,
+      "installed_time": null,
+      "bundle_version": null,
+      "bundle_short_version": null,
+      "pinned": false,
+      "pinned_version": null,
+      "outdated": false,
+      "sha256": "724c1e76ff4886cb135988d1bf46d28bf33e784840e9b160b3c6932cac62c541",
+      "artifacts": [
+        {
+          "uninstall": [
+            {
+              "early_script": {
+                "executable": "/usr/bin/pluginkit",
+                "args": [
+                  "-r",
+                  "/Applications/Utilities/Adobe Sync/CoreSync/Core Sync.app/Contents/PlugIns/ACCFinderSync.appex"
+                ],
+                "must_succeed": false,
+                "print_stderr": false
+              },
+              "launchctl": [
+                "Adobe_Genuine_Software_Integrity_Service",
+                "com.adobe.acc.installer",
+                "com.adobe.acc.installer.v2",
+                "com.adobe.AdobeCreativeCloud",
+                "com.adobe.AdobeDesktopService",
+                "com.adobe.ccxprocess",
+                "com.adobe.CCXProcess.*"
+              ],
+              "quit": "com.adobe.acc.AdobeCreativeCloud",
+              "signal": [
+                "QUIT",
+                "com.adobe.accmac"
+              ],
+              "script": {
+                "executable": "/usr/bin/pkill",
+                "args": [
+                  "Adobe Desktop Service",
+                  "AdobeIPCBroker",
+                  "AdobeCRDaemon"
+                ],
+                "must_succeed": false
+              },
+              "delete": [
+                "/Applications/Adobe Creative Cloud/*Adobe Creative Cloud",
+                "/Applications/Adobe Creative Cloud/.Uninstall*",
+                "/Applications/Adobe Creative Cloud/Icon?",
+                "/Applications/Utilities/Adobe Application Manager",
+                "/Applications/Utilities/Adobe Creative Cloud*",
+                "/Applications/Utilities/Adobe Installers/.Uninstall*",
+                "/Applications/Utilities/Adobe Installers/Uninstall Adobe Creative Cloud",
+                "/Applications/Utilities/Adobe Sync",
+                "/Library/Internet Plug-Ins/AdobeAAMDetect.plugin",
+                "/Library/LaunchDaemons/com.adobe.agsservice.plist"
+              ],
+              "rmdir": [
+                "/Applications/Adobe Creative Cloud",
+                "/Applications/Utilities/Adobe Installers",
+                "/Library/*/Adobe",
+                "/Library/Application Support/Adobe",
+                "/Library/Application Support/Adobe{/CEP{/extensions,},}",
+                "/Library/Logs/Adobe"
+              ]
+            }
+          ]
+        },
+        {
+          "installer": [
+            {
+              "script": {
+                "executable": "/opt/homebrew/Caskroom/adobe-creative-cloud/6.11.0.478.6/Install.app/Contents/MacOS/Install",
+                "args": [
+                  "--mode=silent"
+                ],
+                "sudo": true,
+                "print_stderr": false
+              }
+            }
+          ]
+        },
+        {
+          "zap": [
+            {
+              "trash": [
+                "/Library/*/com.adobe.acc*",
+                "/Library/Application Support/Adobe/ADCRefs",
+                "/Library/Application Support/Adobe/Adobe Desktop Common",
+                "/Library/Application Support/Adobe/*[Ii]nstall*",
+                "/Library/Application Support/Adobe/Adobe PCD",
+                "/Library/Application Support/Adobe/AdobeApplicationManager",
+                "/Library/Application Support/Adobe/AdobeGC*",
+                "/Library/Application Support/Adobe/caps",
+                "/Library/Application Support/Adobe/CEP/extensions/CC_*",
+                "/Library/Application Support/Adobe/CEP/extensions/com.adobe.ccx.*",
+                "/Library/Application Support/Adobe/Creative Cloud Libraries",
+                "/Library/Application Support/Adobe/Extension Manager CC",
+                "/Library/Application Support/Adobe/OOBE",
+                "/Library/Application Support/Adobe/PCF",
+                "/Library/Application Support/Adobe/SL*",
+                "/Library/Application Support/Adobe/Vulcan",
+                "/Library/Application Support/regid.*.com.adobe",
+                "/Library/Logs/CreativeCloud",
+                "/Library/Preferences/com.adobe.headlights*.plist",
+                "/Users/Shared/Adobe/Installer",
+                "/Users/Shared/Adobe/OOBE",
+                "~/Creative Cloud Files",
+                "~/Creative Cloud Files/Icon?",
+                "~/Library/*/Adobe/CoreSync",
+                "~/Library/*/com.adobe.acc*",
+                "~/Library/Application Scripts/com.adobe.accmac.ACCFinderSync",
+                "~/Library/Application Support/Adobe/.adobelicnotification",
+                "~/Library/Application Support/Adobe/AAMUpdater",
+                "~/Library/Application Support/Adobe/ExtensibilityLibrary",
+                "~/Library/Application Support/Adobe/Extension Manager CC",
+                "~/Library/Application Support/Adobe/FloodGate",
+                "~/Library/Application Support/Adobe/OOBE",
+                "~/Library/Application Support/CrashReporter/AdobeCRDaemon_*.plist",
+                "~/Library/Group Containers/Adobe-Hub-App",
+                "~/Library/LaunchAgents/com.adobe.ccxprocess.plist",
+                "~/Library/Logs/ACC*.log",
+                "~/Library/Logs/AdobeDownload.log",
+                "~/Library/Logs/AdobeIPCBroker*.log",
+                "~/Library/Logs/CoreSyncInstall.log",
+                "~/Library/Logs/CreativeCloud",
+                "~/Library/Logs/PDApp*.log",
+                "~/Library/Preferences/Adobe/.[A-Z0-9]???????????",
+                "~/Library/Preferences/com.adobe.crashreporter.plist"
+              ],
+              "rmdir": [
+                "/Users/Shared/Adobe",
+                "~/Creative Cloud Files",
+                "~/Library/*/Adobe",
+                "~/Library/Application Support/Adobe",
+                "~/Library/Logs/Adobe"
+              ]
+            }
+          ]
+        }
+      ],
+      "caveats": null,
+      "caveats_rosetta": null,
+      "depends_on": {
+        "macos": {}
+      },
+      "conflicts_with": null,
+      "container": null,
+      "rename": [],
+      "auto_updates": true,
+      "deprecated": false,
+      "deprecation_date": null,
+      "deprecation_reason": null,
+      "deprecation_replacement_formula": null,
+      "deprecation_replacement_cask": null,
+      "deprecate_args": null,
+      "disabled": false,
+      "disable_date": null,
+      "disable_reason": null,
+      "disable_replacement_formula": null,
+      "disable_replacement_cask": null,
+      "disable_args": null,
+      "tap_git_head": "c953b3a6f782a9e29a454d49a84f284389dc5c09",
+      "languages": [],
+      "ruby_source_path": "Casks/a/adobe-creative-cloud.rb",
+      "ruby_source_checksum": {
+        "sha256": "3a2ae6288fa09d38b4ee02125a9005ce168f22c65f4e7348b4fbfce5628d890b"
+      }
+    }
+  ]
+}

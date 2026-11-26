@@ -1,0 +1,80 @@
+{
+  "formulae": [],
+  "casks": [
+    {
+      "token": "zerotier-one",
+      "full_token": "zerotier-one",
+      "old_tokens": [],
+      "tap": "homebrew/cask",
+      "name": [
+        "ZeroTier One"
+      ],
+      "desc": "Mesh VPN client",
+      "homepage": "https://www.zerotier.com/",
+      "url": "https://download.zerotier.com/RELEASES/1.16.2/dist/ZeroTier%20One.pkg",
+      "url_specs": {},
+      "version": "1.16.2",
+      "autobump": true,
+      "no_autobump_message": null,
+      "skip_livecheck": false,
+      "installed": "1.16.2",
+      "installed_time": 1795603531,
+      "bundle_version": null,
+      "bundle_short_version": null,
+      "pinned": false,
+      "pinned_version": null,
+      "outdated": false,
+      "sha256": "13b5054c0b51e337970e83da6f32bd245a70a5dd92421b08dadbefcaadf2f37f",
+      "artifacts": [
+        {
+          "uninstall": [
+            {
+              "launchctl": "com.zerotier.one",
+              "quit": "com.zerotier.ZeroTier-One",
+              "pkgutil": "com.zerotier.pkg.ZeroTierOne"
+            }
+          ]
+        },
+        {
+          "pkg": [
+            "ZeroTier One.pkg"
+          ]
+        },
+        {
+          "zap": [
+            {
+              "trash": "~/Library/Preferences/com.zerotier.ZeroTier-One.plist"
+            }
+          ]
+        }
+      ],
+      "caveats": null,
+      "caveats_rosetta": null,
+      "depends_on": {
+        "macos": {}
+      },
+      "conflicts_with": null,
+      "container": null,
+      "rename": [],
+      "auto_updates": null,
+      "deprecated": false,
+      "deprecation_date": null,
+      "deprecation_reason": null,
+      "deprecation_replacement_formula": null,
+      "deprecation_replacement_cask": null,
+      "deprecate_args": null,
+      "disabled": false,
+      "disable_date": null,
+      "disable_reason": null,
+      "disable_replacement_formula": null,
+      "disable_replacement_cask": null,
+      "disable_args": null,
+      "tap_git_head": "c953b3a6f782a9e29a454d49a84f284389dc5c09",
+      "languages": [],
+      "ruby_source_path": "Casks/z/zerotier-one.rb",
+      "ruby_source_checksum": {
+        "sha256": "e12b022f54f5a42b2e8b8e7f0776b06ebb619af734cdd636b33f86dfebe26917"
+      }
+    }
+  ]
+}

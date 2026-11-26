@@ -1,0 +1,100 @@
+{
+  "formulae": [],
+  "casks": [
+    {
+      "token": "jupyterlab-app",
+      "full_token": "jupyterlab-app",
+      "old_tokens": [
+        "jupyterlab"
+      ],
+      "tap": "homebrew/cask",
+      "name": [
+        "JupyterLab App"
+      ],
+      "desc": "Desktop application for JupyterLab",
+      "homepage": "https://github.com/jupyterlab/jupyterlab-desktop",
+      "url": "https://github.com/jupyterlab/jupyterlab-desktop/releases/download/v4.6.3-1/JupyterLab-Setup-macOS-arm64.dmg",
+      "url_specs": {},
+      "version": "4.6.3-1",
+      "autobump": true,
+      "no_autobump_message": null,
+      "skip_livecheck": false,
+      "installed": "4.2.5-1",
+      "installed_time": 1740400720,
+      "bundle_version": null,
+      "bundle_short_version": null,
+      "pinned": false,
+      "pinned_version": null,
+      "outdated": true,
+      "sha256": "0c208d3ba4cfa4eedc3a2adafabc009b00f14a271b43b9c8a047b06f12e14503",
+      "artifacts": [
+        {
+          "uninstall": [
+            {
+              "pkgutil": "com.electron.jupyterlab-desktop",
+              "delete": [
+                "/usr/local/bin/jlab",
+                "~/Library/jupyterlab-desktop"
+              ]
+            }
+          ]
+        },
+        {
+          "app": [
+            "JupyterLab.app"
+          ],
+          "target": "/Applications/JupyterLab.app"
+        },
+        {
+          "zap": [
+            {
+              "trash": [
+                "~/.jupyter",
+                "~/Library/Application Support/jupyterlab-desktop",
+                "~/Library/Caches/org.jupyter.jupyterlab-desktop",
+                "~/Library/Caches/org.jupyter.jupyterlab-desktop.ShipIt",
+                "~/Library/HTTPStorages/org.jupyter.jupyterlab-desktop",
+                "~/Library/Jupyter",
+                "~/Library/Logs/JupyterLab",
+                "~/Library/Logs/jupyterlab-desktop",
+                "~/Library/Preferences/com.electron.jupyterlab-desktop.plist",
+                "~/Library/Saved Application State/com.electron.jupyterlab-desktop.savedState"
+              ]
+            }
+          ]
+        }
+      ],
+      "caveats": null,
+      "caveats_rosetta": null,
+      "depends_on": {
+        "macos": {
+          ">=": [
+            "12"
+          ]
+        }
+      },
+      "conflicts_with": null,
+      "container": null,
+      "rename": [],
+      "auto_updates": null,
+      "deprecated": false,
+      "deprecation_date": null,
+      "deprecation_reason": null,
+      "deprecation_replacement_formula": null,
+      "deprecation_replacement_cask": null,
+      "deprecate_args": null,
+      "disabled": false,
+      "disable_date": null,
+      "disable_reason": null,
+      "disable_replacement_formula": null,
+      "disable_replacement_cask": null,
+      "disable_args": null,
+      "tap_git_head": "c953b3a6f782a9e29a454d49a84f284389dc5c09",
+      "languages": [],
+      "ruby_source_path": "Casks/j/jupyterlab-app.rb",
+      "ruby_source_checksum": {
+        "sha256": "6570dfefc47c9bea3fd410202436c2571fe4242c4c344f7c8937cbc0719872f8"
+      }
+    }
+  ]
+}

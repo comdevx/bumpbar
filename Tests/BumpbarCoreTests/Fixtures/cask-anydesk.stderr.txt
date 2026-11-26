@@ -1,0 +1,10 @@
+Error: invalid date or strptime format - '20260607222215' '%Y%m%d%H%M%S.%L'
+/opt/homebrew/Library/Homebrew/vendor/portable-ruby/4.0.10/lib/ruby/4.0.0/time.rb:464:in 'Time.strptime'
+/opt/homebrew/Library/Homebrew/cask/cask.rb:361:in 'Cask::Cask#install_time'
+/opt/homebrew/Library/Homebrew/cask/cask.rb:637:in 'Cask::Cask#to_h'
+/opt/homebrew/Library/Homebrew/cmd/info.rb:666:in 'Array#map'
+/opt/homebrew/Library/Homebrew/cmd/info.rb:666:in 'Homebrew::Cmd::Info#print_json'
+/opt/homebrew/Library/Homebrew/cmd/info.rb:132:in 'Homebrew::Cmd::Info#run'
+/opt/homebrew/Library/Homebrew/brew.rb:147:in '<main>'
+Before reporting this issue, read:
+  https://docs.brew.sh/Troubleshooting

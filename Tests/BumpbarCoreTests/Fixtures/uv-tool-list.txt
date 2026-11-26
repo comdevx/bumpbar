@@ -1,0 +1,5 @@
+kimi-cli v1.12.0
+- kimi
+- kimi-cli
+nano-pdf v0.2.1
+- nano-pdf

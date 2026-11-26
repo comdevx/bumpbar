@@ -1,0 +1,96 @@
+{
+  "formulae": [],
+  "casks": [
+    {
+      "token": "xquartz",
+      "full_token": "xquartz",
+      "old_tokens": [],
+      "tap": "homebrew/cask",
+      "name": [
+        "XQuartz"
+      ],
+      "desc": "Open-source version of the X.Org X Window System",
+      "homepage": "https://www.xquartz.org/",
+      "url": "https://github.com/XQuartz/XQuartz/releases/download/XQuartz-2.8.6/XQuartz-2.8.6.pkg",
+      "url_specs": {},
+      "version": "2.8.6",
+      "autobump": true,
+      "no_autobump_message": null,
+      "skip_livecheck": false,
+      "installed": "2.8.5",
+      "installed_time": 1736257478,
+      "bundle_version": null,
+      "bundle_short_version": null,
+      "pinned": false,
+      "pinned_version": null,
+      "outdated": false,
+      "sha256": "9ac35a505095bfbd3009c3b4772f0c6421e2f79c4210ab908459270d1c447909",
+      "artifacts": [
+        {
+          "uninstall": [
+            {
+              "launchctl": "org.xquartz.privileged_startx",
+              "pkgutil": "org.xquartz.X11"
+            }
+          ]
+        },
+        {
+          "pkg": [
+            "XQuartz-2.8.6.pkg"
+          ]
+        },
+        {
+          "zap": [
+            {
+              "trash": [
+                "~/.Xauthority",
+                "~/Library/Application Support/com.apple.sharedfilelist/com.apple.LSSharedFileList.ApplicationRecentDocuments/org.xquartz.x11.sfl*",
+                "~/Library/Application Support/XQuartz",
+                "~/Library/Caches/org.xquartz.X11",
+                "~/Library/Cookies/org.xquartz.X11.binarycookies",
+                "~/Library/HTTPStorages/org.xquartz.X11",
+                "~/Library/Logs/X11/org.xquartz.log",
+                "~/Library/Logs/X11/org.xquartz.log.old",
+                "~/Library/Preferences/org.macosforge.xquartz.X11.plist",
+                "~/Library/Preferences/org.xquartz.X11.plist",
+                "~/Library/Saved Application State/org.xquartz.X11.savedState",
+                "~/Library/WebKit/org.xquartz.X11"
+              ],
+              "rmdir": [
+                "~/.fonts",
+                "~/Library/Logs/X11"
+              ]
+            }
+          ]
+        }
+      ],
+      "caveats": null,
+      "caveats_rosetta": null,
+      "depends_on": {
+        "macos": {}
+      },
+      "conflicts_with": null,
+      "container": null,
+      "rename": [],
+      "auto_updates": true,
+      "deprecated": false,
+      "deprecation_date": null,
+      "deprecation_reason": null,
+      "deprecation_replacement_formula": null,
+      "deprecation_replacement_cask": null,
+      "deprecate_args": null,
+      "disabled": false,
+      "disable_date": null,
+      "disable_reason": null,
+      "disable_replacement_formula": null,
+      "disable_replacement_cask": null,
+      "disable_args": null,
+      "tap_git_head": "c953b3a6f782a9e29a454d49a84f284389dc5c09",
+      "languages": [],
+      "ruby_source_path": "Casks/x/xquartz.rb",
+      "ruby_source_checksum": {
+        "sha256": "d21efcffb6624538a8c8e93ad3e7c4649495b2ca1911393904a3380a685f23d8"
+      }
+    }
+  ]
+}

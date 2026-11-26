@@ -1,0 +1,9 @@
+{
+  "pnpm": {
+    "current": "9.11.0",
+    "latest": "12.23.0",
+    "wanted": "9.11.0",
+    "isDeprecated": false,
+    "dependencyType": "dependencies"
+  }
+}

@@ -1,0 +1,156 @@
+{
+  "@github/copilot": {
+    "current": "1.0.70",
+    "wanted": "1.0.116",
+    "latest": "1.0.116",
+    "dependent": "global",
+    "location": "/opt/homebrew/lib/node_modules/@github/copilot"
+  },
+  "@google/gemini-cli": {
+    "current": "0.34.0",
+    "wanted": "0.71.1",
+    "latest": "0.71.1",
+    "dependent": "global",
+    "location": "/opt/homebrew/lib/node_modules/@google/gemini-cli"
+  },
+  "@musistudio/claude-code-router": {
+    "current": "1.0.15",
+    "wanted": "3.1.6",
+    "latest": "3.1.6",
+    "dependent": "global",
+    "location": "/opt/homebrew/lib/node_modules/@musistudio/claude-code-router"
+  },
+  "@nestjs/cli": {
+    "current": "9.1.8",
+    "wanted": "12.0.15",
+    "latest": "12.0.15",
+    "dependent": "global",
+    "location": "/opt/homebrew/lib/node_modules/@nestjs/cli"
+  },
+  "@playwright/cli": {
+    "current": "0.1.1",
+    "wanted": "0.1.25",
+    "latest": "0.1.25",
+    "dependent": "global",
+    "location": "/opt/homebrew/lib/node_modules/@playwright/cli"
+  },
+  "@playwright/mcp": {
+    "current": "0.0.64",
+    "wanted": "0.0.86",
+    "latest": "0.0.86",
+    "dependent": "global",
+    "location": "/opt/homebrew/lib/node_modules/@playwright/mcp"
+  },
+  "@qwen-code/qwen-code": {
+    "current": "0.12.6",
+    "wanted": "0.28.6",
+    "latest": "0.28.6",
+    "dependent": "global",
+    "location": "/opt/homebrew/lib/node_modules/@qwen-code/qwen-code"
+  },
+  "@steipete/oracle": {
+    "current": "0.8.5",
+    "wanted": "0.23.1",
+    "latest": "0.23.1",
+    "dependent": "global",
+    "location": "/opt/homebrew/lib/node_modules/@steipete/oracle"
+  },
+  "aicommits": {
+    "current": "1.11.0",
+    "wanted": "5.0.1",
+    "latest": "5.0.1",
+    "dependent": "global",
+    "location": "/opt/homebrew/lib/node_modules/aicommits"
+  },
+  "depcheck": {
+    "current": "1.4.3",
+    "wanted": "1.4.7",
+    "latest": "1.4.7",
+    "dependent": "global",
+    "location": "/opt/homebrew/lib/node_modules/depcheck"
+  },
+  "firebase-tools": {
+    "current": "15.13.0",
+    "wanted": "15.37.0",
+    "latest": "15.37.0",
+    "dependent": "global",
+    "location": "/opt/homebrew/lib/node_modules/firebase-tools"
+  },
+  "next": {
+    "current": "13.1.2",
+    "wanted": "16.4.6",
+    "latest": "16.4.6",
+    "dependent": "global",
+    "location": "/opt/homebrew/lib/node_modules/next"
+  },
+  "nodemon": {
+    "current": "3.1.10",
+    "wanted": "3.1.14",
+    "latest": "3.1.14",
+    "dependent": "global",
+    "location": "/opt/homebrew/lib/node_modules/nodemon"
+  },
+  "npm": {
+    "current": "11.20.0",
+    "wanted": "12.2.3",
+    "latest": "12.2.3",
+    "dependent": "global",
+    "location": "/opt/homebrew/lib/node_modules/npm"
+  },
+  "npm-check-updates": {
+    "current": "16.10.12",
+    "wanted": "23.1.1",
+    "latest": "23.1.1",
+    "dependent": "global",
+    "location": "/opt/homebrew/lib/node_modules/npm-check-updates"
+  },
+  "playwright": {
+    "current": "1.58.2",
+    "wanted": "1.65.1",
+    "latest": "1.65.1",
+    "dependent": "global",
+    "location": "/opt/homebrew/lib/node_modules/playwright"
+  },
+  "puppeteer-core": {
+    "current": "24.37.1",
+    "wanted": "25.19.0",
+    "latest": "25.19.0",
+    "dependent": "global",
+    "location": "/opt/homebrew/lib/node_modules/puppeteer-core"
+  },
+  "serve": {
+    "current": "14.0.1",
+    "wanted": "14.2.8",
+    "latest": "14.2.8",
+    "dependent": "global",
+    "location": "/opt/homebrew/lib/node_modules/serve"
+  },
+  "typescript": {
+    "current": "4.9.4",
+    "wanted": "7.0.2",
+    "latest": "7.0.2",
+    "dependent": "global",
+    "location": "/opt/homebrew/lib/node_modules/typescript"
+  },
+  "typescript-language-server": {
+    "current": "5.3.0",
+    "wanted": "6.1.0",
+    "latest": "6.1.0",
+    "dependent": "global",
+    "location": "/opt/homebrew/lib/node_modules/typescript-language-server"
+  },
+  "uipro-cli": {
+    "current": "1.3.0",
+    "wanted": "2.2.3",
+    "latest": "2.2.3",
+    "dependent": "global",
+    "location": "/opt/homebrew/lib/node_modules/uipro-cli"
+  },
+  "yarn": {
+    "current": "1.22.19",
+    "wanted": "1.22.22",
+    "latest": "1.22.22",
+    "dependent": "global",
+    "location": "/opt/homebrew/lib/node_modules/yarn"
+  }
+}

@@ -1,0 +1,83 @@
+{
+  "formulae": [],
+  "casks": [
+    {
+      "token": "tiled",
+      "full_token": "tiled",
+      "old_tokens": [],
+      "tap": "homebrew/cask",
+      "name": [
+        "Tiled"
+      ],
+      "desc": "Flexible level editor",
+      "homepage": "https://www.mapeditor.org/",
+      "url": "https://github.com/mapeditor/tiled/releases/download/v1.12.2/Tiled-1.12.2_macOS-13+.zip",
+      "url_specs": {},
+      "version": "1.12.2",
+      "autobump": true,
+      "no_autobump_message": null,
+      "skip_livecheck": false,
+      "installed": "1.11.2",
+      "installed_time": 1757120857,
+      "bundle_version": null,
+      "bundle_short_version": null,
+      "pinned": false,
+      "pinned_version": null,
+      "outdated": true,
+      "sha256": "75712ec3a892701a9b2b7a12e44d636a1dbbe4caa6bb8bba729e697bd8a80433",
+      "artifacts": [
+        {
+          "app": [
+            "Tiled.app"
+          ],
+          "target": "/Applications/Tiled.app"
+        },
+        {
+          "command_wrapper": [
+            "tiled",
+            {
+              "executable": "/Applications/Tiled.app/Contents/MacOS/Tiled"
+            }
+          ],
+          "target": "/opt/homebrew/bin/tiled"
+        },
+        {
+          "zap": [
+            {
+              "trash": [
+                "~/Library/Application Support/Tiled",
+                "~/Library/Preferences/org.mapeditor.Tiled.plist",
+                "~/Library/Preferences/Tiled"
+              ]
+            }
+          ]
+        }
+      ],
+      "caveats": null,
+      "caveats_rosetta": null,
+      "depends_on": {},
+      "conflicts_with": null,
+      "container": null,
+      "rename": [],
+      "auto_updates": null,
+      "deprecated": false,
+      "deprecation_date": null,
+      "deprecation_reason": null,
+      "deprecation_replacement_formula": null,
+      "deprecation_replacement_cask": null,
+      "deprecate_args": null,
+      "disabled": false,
+      "disable_date": null,
+      "disable_reason": null,
+      "disable_replacement_formula": null,
+      "disable_replacement_cask": null,
+      "disable_args": null,
+      "tap_git_head": "c953b3a6f782a9e29a454d49a84f284389dc5c09",
+      "languages": [],
+      "ruby_source_path": "Casks/t/tiled.rb",
+      "ruby_source_checksum": {
+        "sha256": "17d3c6123a37cfda1ca3afde6cc66c17bf9eda40c64029fccc9b819d8754c058"
+      }
+    }
+  ]
+}
