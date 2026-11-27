@@ -6,7 +6,12 @@ cd "$(dirname "$0")/.."
 OUT="${1:-$PWD/.build/fidelity}"
 export BUMPBAR_FIDELITY_OUT="$OUT"
 mkdir -p "$OUT"
-~/.claude/bin/heavy-lock run -n build -- swift test --filter BumpbarUITests.FidelityTests
+HEAVY_LOCK="${HEAVY_LOCK-$HOME/.claude/bin/heavy-lock}"
+if [[ -n "$HEAVY_LOCK" && -x "$HEAVY_LOCK" ]]; then
+  "$HEAVY_LOCK" run -n build -- swift test --filter BumpbarUITests.FidelityTests
+else
+  swift test --filter BumpbarUITests.FidelityTests
+fi
 export NODE_PATH="$(npm root -g)"
 COMPOSER="$HOME/.claude/skills/mockup-design/scripts/compose-side-by-side.cjs"
 SUMMARY="$OUT/summary.md"

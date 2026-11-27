@@ -7,18 +7,40 @@ Built as a personal tool for one Apple Silicon Mac: it assumes Homebrew in `/opt
 fixed PATH, and is signed ad hoc (no notarization). It is shared as-is under the MIT license; expect
 to adjust paths for other setups.
 
-## Build and install
+## Install (download)
 
-Requirements: macOS 14+, Xcode with Swift 6. Optional per source: Homebrew, `mas`, npm, pnpm,
-rustup, uv.
+Requirements: a Mac with Apple Silicon (M1 or later), macOS 14 or later. Intel Macs are not supported.
+
+1. Download `Bumpbar-<version>.dmg` from the
+   [latest release](https://github.com/comdevx/bumpbar/releases/latest).
+2. Open the dmg and drag **Bumpbar** onto **Applications**.
+3. Open Bumpbar. macOS says it cannot verify the app, because Bumpbar is free and not notarized by
+   Apple (no paid developer account). Click **Done**, then open **System Settings → Privacy &
+   Security**, scroll down and click **Open Anyway** next to Bumpbar, and confirm. This is needed once.
+
+   Or, in Terminal: `xattr -dr com.apple.quarantine /Applications/Bumpbar.app`
+
+4. Allow notifications when asked. Open at login, the daily check time and the sources are in
+   Settings (gear button → Settings…).
+
+Optional per source: [Homebrew](https://brew.sh) in `/opt/homebrew`, `mas` for the App Store
+(`brew install mas`, and be signed in to the App Store), npm, pnpm, rustup, uv. A source whose tool is
+missing is simply hidden. Updates marked "password" need an administrator account.
+
+Checksum: each release has a `.sha256` file; verify with `shasum -a 256 -c Bumpbar-<version>.dmg.sha256`.
+
+To uninstall: quit Bumpbar (gear button → Quit Bumpbar), delete `/Applications/Bumpbar.app`, and
+optionally `~/Library/Logs/Bumpbar` and `~/Library/Application Support/Bumpbar`.
+
+## Build from source
+
+Requirements: Apple Silicon Mac, macOS 14+, Xcode with Swift 6.
 
 ```sh
+git clone https://github.com/comdevx/bumpbar.git && cd bumpbar
 scripts/build-app.sh        # builds, signs ad hoc, installs ~/Applications/Bumpbar.app
-open ~/Applications/Bumpbar.app
+scripts/make-dmg.sh         # or: build dist/Bumpbar-<version>.dmg + .sha256
 ```
-
-Open at login, the daily check time, notifications and sources are in Settings (gear button →
-Settings…). Quit is in the same menu.
 
 ## Using it
 
@@ -36,8 +58,7 @@ Settings…). Quit is in the same menu.
 ## Tests
 
 ```sh
-~/.claude/bin/heavy-lock run -n build -- swift test
-scripts/fidelity.sh
+swift test
 ```
 
 More test modes are listed in `CLAUDE.md`.

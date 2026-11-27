@@ -48,3 +48,9 @@
 - Why: owner asked to put it on GitHub and make it public.
 - Before publishing: history rewritten so commits use the GitHub noreply email instead of the personal address, and `/Users/<name>` paths were replaced with `~` in every commit. Test fixtures and docs captured from this Mac (installed app names) were kept, by owner choice.
 - Rejected: keeping the personal email public; dropping docs/ or anonymising fixture app names (more work, owner accepted the app list being visible).
+
+## D-011: Free downloadable dmg on GitHub Releases, not notarized (2026-11-27)
+- Decision: `scripts/make-dmg.sh` builds an ad-hoc signed, arm64-only `Bumpbar-<version>.dmg` (+ .sha256) published on GitHub Releases. README explains the one-time "Open Anyway" step. Supersedes the "no releases" part of D-010.
+- Why: owner wants others to download and use it without paying for an Apple Developer account.
+- Verified: a quarantined copy (simulated browser download) is rejected by Gatekeeper (`spctl` "rejected"); after removing quarantine the app from the dmg launches.
+- Rejected: Developer ID signing + notarization ($99/year); Intel/universal build (fixed /opt/homebrew paths, untested).

@@ -5,9 +5,11 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
 
-# Machine rule: heavy builds go through the shared queue. Re-exec once; nested runs skip this.
-if [[ " ${HEAVY_LOCK_HELD:-} " != *" build "* ]]; then
-  exec "$HOME/.claude/bin/heavy-lock" run -n build -- "$ROOT/scripts/build-app.sh" "$@"
+# On the author's Mac heavy builds go through a shared queue (heavy-lock). Re-exec once when that tool
+# exists; on any other Mac build directly. Override the path with HEAVY_LOCK=... (empty disables).
+HEAVY_LOCK="${HEAVY_LOCK-$HOME/.claude/bin/heavy-lock}"
+if [[ -n "$HEAVY_LOCK" && -x "$HEAVY_LOCK" && " ${HEAVY_LOCK_HELD:-} " != *" build "* ]]; then
+  exec "$HEAVY_LOCK" run -n build -- "$ROOT/scripts/build-app.sh" "$@"
 fi
 
 INSTALL=1
