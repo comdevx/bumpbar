@@ -5,7 +5,7 @@
 - Why: owner choice; native look, no host app needed.
 - Rejected: SwiftBar/xbar plugin — owner wanted a native app.
 
-## D-002: Personal use only, local git, no remote (2026-11-26)
+## D-002: Personal use only, local git, no remote (2026-11-26) — Superseded by D-010
 - Decision: built for this Mac only; not distributed; no GitHub remote; fixed PATH for this Mac.
 - Why: owner compared with lu-zhengda/updater, Upto, TopOff, which already cover most of it.
 - Rejected: GitHub Releases distribution (needed notarization workarounds, PATH discovery, CI).
@@ -42,3 +42,9 @@
 - Decision: the popover's gear button opens a small menu: "Settings…" and "Quit Bumpbar".
 - Why: the approved mockup had no Quit; owner chose the common menu bar app pattern.
 - Rejected: Quit button in the Settings window; right-click on the menu bar icon (hard to discover).
+
+## D-010: Publish the code on GitHub as a public MIT repository (2026-11-27)
+- Decision: push to github.com/comdevx/bumpbar, public, MIT license. Still built for the owner's Mac (fixed PATH, ad-hoc signing); no releases or distribution work.
+- Why: owner asked to put it on GitHub and make it public.
+- Before publishing: history rewritten so commits use the GitHub noreply email instead of the personal address, and `/Users/<name>` paths were replaced with `~` in every commit. Test fixtures and docs captured from this Mac (installed app names) were kept, by owner choice.
+- Rejected: keeping the personal email public; dropping docs/ or anonymising fixture app names (more work, owner accepted the app list being visible).

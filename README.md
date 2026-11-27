@@ -1,7 +1,11 @@
 # Bumpbar
 
-A menu bar app for this Mac that shows available updates from Homebrew, the App Store, npm and
-pnpm globals, rustup, uv tools and macOS, and updates the safe ones from the menu.
+A macOS menu bar app that shows available updates from Homebrew, the App Store, npm and pnpm
+globals, rustup, uv tools and macOS, and updates the safe ones from the menu.
+
+Built as a personal tool for one Apple Silicon Mac: it assumes Homebrew in `/opt/homebrew`, uses a
+fixed PATH, and is signed ad hoc (no notarization). It is shared as-is under the MIT license; expect
+to adjust paths for other setups.
 
 ## Build and install
 
@@ -37,3 +41,7 @@ scripts/fidelity.sh
 ```
 
 More test modes are listed in `CLAUDE.md`.
+
+## License
+
+MIT, see `LICENSE`.
