@@ -16,6 +16,11 @@
     frame: #f-password .alert      sudo password prompt (askpass helper)
     frame: #f-many .pop            37 updates: filter, collapsed groups, show more
     frame: #f-selfupdate .pop      a newer Bumpbar release exists on GitHub (task 10)
+    frame: #f-version-a .win       option A: version line at the bottom of Settings (task 10)
+    frame: #f-version-b .popwrap   option B: version as the first line of the gear menu (task 10)
+    frame: #f-version-c .pop       option C: version always shown where the new-version banner sits (task 10)
+  Task 10 (owner chose 11C on 2026-11-27): every popover frame shows the version line under the header;
+  frame 10 shows the blue notice in its place.
   Data below is the real state of this Mac on 2026-11-26 after `brew upgrade`.
 -->
 <html lang="en">
@@ -251,6 +256,20 @@
   .upd-sub { font-size: 11px; color: var(--fg2); margin-top: 1px; }
   .upd .icon-btn { width: 20px; height: 20px; }
   .upd .icon-btn svg { width: 9px; height: 9px; }
+  /* ---------- app version (task 10, options A/B) ---------- */
+  .fver { text-align: center; font-size: 11px; color: #6e6e73; margin-top: 16px; }
+  .popwrap { position: relative; width: 360px; }
+  .gmenu {
+    position: absolute; top: 40px; right: 10px; width: 190px; padding: 5px;
+    background: rgba(246, 246, 246, 0.98); color: #1d1d1f; border-radius: 8px; font-size: 13px;
+    box-shadow: 0 0 0 0.5px rgba(0,0,0,.22), 0 8px 24px rgba(0,0,0,.28);
+  }
+  .gmenu .mi { padding: 3px 10px; border-radius: 4px; line-height: 16px; }
+  .gmenu .mi.on { background: var(--accent); color: #fff; }
+  .gmenu .mi.dis { color: #8e8e93; }
+  .gmenu .msep { height: 1px; background: rgba(0,0,0,.1); margin: 5px 10px; }
+  .vline { display: flex; align-items: center; gap: 6px; margin: 0 12px 8px 14px; font-size: 11px; color: var(--fg2); }
+  .vline svg { width: 12px; height: 12px; color: var(--green); }
   .badge-demo { display: flex; gap: 14px; margin-top: 10px; }
 </style>
 </head>
@@ -290,6 +309,7 @@
         <button class="icon-btn" title="Check now" data-m="refresh"><svg><use href="#i-refresh"/></svg></button>
         <button class="icon-btn" title="Settings" data-m="settings"><svg><use href="#i-gear"/></svg></button>
       </div>
+      <div class="vline" data-m="vline"><svg data-m="vline-icon"><use href="#i-check"/></svg><span data-m="vline-text">Bumpbar 0.2.0 · latest version</span></div>
 
       <div class="list" data-m="list">
         <div class="group" data-m="group">
@@ -431,6 +451,7 @@
         <button class="icon-btn"><svg><use href="#i-refresh"/></svg></button>
         <button class="icon-btn"><svg><use href="#i-gear"/></svg></button>
       </div>
+      <div class="vline"><svg><use href="#i-check"/></svg><span>Bumpbar 0.2.0 · latest version</span></div>
       <div class="list">
         <div class="group">
           <div class="ghdr"><span class="gname">Homebrew</span><span class="gcount">1</span><span class="gspacer"></span><button class="link-btn">Update group</button></div>
@@ -459,6 +480,7 @@
         <button class="icon-btn" disabled><svg class="spin"><use href="#i-spin"/></svg></button>
         <button class="icon-btn"><svg><use href="#i-gear"/></svg></button>
       </div>
+      <div class="vline" data-m="vline"><svg data-m="vline-icon"><use href="#i-check"/></svg><span data-m="vline-text">Bumpbar 0.2.0 · latest version</span></div>
       <div class="list">
         <div class="group">
           <div class="ghdr"><span class="gname">Homebrew</span><span class="gcount">1</span><span class="gspacer"></span></div>
@@ -518,6 +540,7 @@ npm error path /opt/homebrew/lib/node_modules/playwright</div>
         <button class="icon-btn"><svg><use href="#i-refresh"/></svg></button>
         <button class="icon-btn"><svg><use href="#i-gear"/></svg></button>
       </div>
+      <div class="vline" data-m="vline"><svg data-m="vline-icon"><use href="#i-check"/></svg><span data-m="vline-text">Bumpbar 0.2.0 · latest version</span></div>
       <div class="list">
         <div class="empty" data-m="empty">
           <svg><use href="#i-check"/></svg>
@@ -541,6 +564,7 @@ npm error path /opt/homebrew/lib/node_modules/playwright</div>
         <button class="icon-btn" title="Check now"><svg><use href="#i-refresh"/></svg></button>
         <button class="icon-btn" title="Settings"><svg><use href="#i-gear"/></svg></button>
       </div>
+      <div class="vline" data-m="vline"><svg data-m="vline-icon"><use href="#i-check"/></svg><span data-m="vline-text">Bumpbar 0.2.0 · latest version</span></div>
       <div class="filter" data-m="filter"><svg><use href="#i-search"/></svg>Filter 37 updates</div>
       <div class="list" data-m="list">
         <div class="group collapsed" data-m="group-collapsed">
@@ -722,6 +746,148 @@ npm error A complete log of this run can be found in: ~/.npm/_logs/2026-11-26T02
         <button class="btn" data-m="self-update-download">Download</button>
         <button class="icon-btn" title="Hide until the next version" data-m="self-update-dismiss"><svg><use href="#i-close"/></svg></button>
       </div>
+      <div class="list">
+        <div class="empty">
+          <svg><use href="#i-check"/></svg>
+          <div class="empty-title">Everything is up to date</div>
+          <div class="empty-sub">Homebrew · App Store · npm · pnpm · Rust · uv · macOS</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 11A / 11B. app version options ============ -->
+  <section class="state" id="f-version-a">
+    <h2>11A. Version at the bottom of Settings</h2>
+    <p>Small grey line under the last section. Settings… is where people usually look for the version.</p>
+    <div class="win" data-m="va-win">
+      <div class="win-bar"><div class="lights"><i></i><i></i><i></i></div><div class="win-title">Bumpbar Settings</div></div>
+      <div class="form">
+        <div class="fsec">
+          <div class="fsec-title">General</div>
+          <div class="fbox">
+            <div class="frow"><div class="flabel">Open at login</div><span class="toggle on"></span></div>
+          </div>
+        </div>
+        <div class="fsec">
+          <div class="fsec-title">Checking</div>
+          <div class="fbox">
+            <div class="frow"><div class="flabel">Check daily at</div><span class="select">09:00</span></div>
+            <div class="frow"><div class="flabel">Notify when new updates appear</div><span class="toggle on"></span></div>
+          </div>
+        </div>
+        <div class="fsec">
+          <div class="fsec-title">Sources</div>
+          <div class="fbox">
+            <div class="frow"><div class="flabel">Homebrew</div><span class="toggle on"></span></div>
+            <div class="frow"><div class="flabel">npm global</div><span class="toggle on"></span></div>
+            <div class="frow"><div class="flabel">pnpm global</div><span class="toggle on"></span></div>
+            <div class="frow"><div class="flabel">Rust (rustup)</div><span class="toggle on"></span></div>
+            <div class="frow"><div class="flabel">uv tools</div><span class="toggle on"></span></div>
+            <div class="frow"><div class="flabel">App Store <span class="fhint">(installs mas via Homebrew)</span></div><span class="toggle on"></span></div>
+            <div class="frow"><div class="flabel">macOS</div><span class="toggle on"></span></div>
+          </div>
+        </div>
+        <div class="fsec">
+          <div class="fsec-title">Logs</div>
+          <div class="fbox">
+            <div class="frow"><div class="flabel"><span class="fpath">~/Library/Logs/Bumpbar/</span></div><button class="btn">Open folder</button></div>
+          </div>
+        </div>
+        <div class="fver" data-m="va-version">Bumpbar 0.2.0</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="state" id="f-version-b">
+    <h2>11B. Version in the gear menu</h2>
+    <p>First, greyed-out line of the gear menu (not clickable), above Settings… and Quit Bumpbar. One click away from anywhere.</p>
+    <div class="popwrap">
+      <div class="pop" data-m="vb-pop">
+        <div class="hdr">
+          <div class="hdr-text">
+            <div class="hdr-title">No updates</div>
+            <div class="hdr-sub">Last checked today 09:00 · next tomorrow 09:00</div>
+          </div>
+          <button class="icon-btn"><svg><use href="#i-refresh"/></svg></button>
+          <button class="icon-btn" style="background: var(--row-hover)"><svg><use href="#i-gear"/></svg></button>
+        </div>
+        <div class="list">
+          <div class="empty">
+            <svg><use href="#i-check"/></svg>
+            <div class="empty-title">Everything is up to date</div>
+            <div class="empty-sub">Homebrew · App Store · npm · pnpm · Rust · uv · macOS</div>
+          </div>
+        </div>
+      </div>
+      <div class="gmenu" data-m="vb-menu">
+        <div class="mi dis" data-m="vb-version">Bumpbar 0.2.0</div>
+        <div class="msep"></div>
+        <div class="mi on">Settings…</div>
+        <div class="mi">Quit Bumpbar</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="state" id="f-version-c">
+    <h2>11C. Version where the new-version notice sits</h2>
+    <p>Up to date: one grey line under the header (always there, about 20 pt). A newer release: the same spot turns into the blue notice (frame 10). Before the first successful lookup (offline): only the version, no “latest”.</p>
+    <div class="pop" data-m="vc-pop">
+      <div class="hdr">
+        <div class="hdr-text">
+          <div class="hdr-title">No updates</div>
+          <div class="hdr-sub">Last checked today 09:00 · next tomorrow 09:00</div>
+        </div>
+        <button class="icon-btn"><svg><use href="#i-refresh"/></svg></button>
+        <button class="icon-btn"><svg><use href="#i-gear"/></svg></button>
+      </div>
+      <div class="vline" data-m="vc-line"><svg><use href="#i-check"/></svg><span data-m="vc-text">Bumpbar 0.2.0 · latest version</span></div>
+      <div class="list">
+        <div class="empty">
+          <svg><use href="#i-check"/></svg>
+          <div class="empty-title">Everything is up to date</div>
+          <div class="empty-sub">Homebrew · App Store · npm · pnpm · Rust · uv · macOS</div>
+        </div>
+      </div>
+    </div>
+    <p style="margin-top:14px">Newer release out (the blue notice replaces the line):</p>
+    <div class="pop" data-m="vc-pop-new">
+      <div class="hdr">
+        <div class="hdr-text">
+          <div class="hdr-title">No updates</div>
+          <div class="hdr-sub">Last checked today 09:00 · next tomorrow 09:00</div>
+        </div>
+        <button class="icon-btn"><svg><use href="#i-refresh"/></svg></button>
+        <button class="icon-btn"><svg><use href="#i-gear"/></svg></button>
+      </div>
+      <div class="upd">
+        <svg><use href="#i-up"/></svg>
+        <div class="upd-text">
+          <div class="upd-title">Bumpbar 0.3.0 is available</div>
+          <div class="upd-sub">You have 0.2.0</div>
+        </div>
+        <button class="btn">Download</button>
+        <button class="icon-btn"><svg><use href="#i-close"/></svg></button>
+      </div>
+      <div class="list">
+        <div class="empty">
+          <svg><use href="#i-check"/></svg>
+          <div class="empty-title">Everything is up to date</div>
+          <div class="empty-sub">Homebrew · App Store · npm · pnpm · Rust · uv · macOS</div>
+        </div>
+      </div>
+    </div>
+    <p style="margin-top:14px">Offline / not looked up yet:</p>
+    <div class="pop" data-m="vc-pop-off">
+      <div class="hdr">
+        <div class="hdr-text">
+          <div class="hdr-title">No updates</div>
+          <div class="hdr-sub">Last checked today 09:00 · next tomorrow 09:00</div>
+        </div>
+        <button class="icon-btn"><svg><use href="#i-refresh"/></svg></button>
+        <button class="icon-btn"><svg><use href="#i-gear"/></svg></button>
+      </div>
+      <div class="vline" data-m="vc-line-offline"><span>Bumpbar 0.2.0</span></div>
       <div class="list">
         <div class="empty">
           <svg><use href="#i-check"/></svg>

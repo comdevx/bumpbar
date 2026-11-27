@@ -38,6 +38,18 @@ public enum VersionPolicy {
         return out.isEmpty ? nil : out
     }
 
+    /// Strict "a newer release exists": both versions parse to numeric components and `latest` is greater
+    /// component-wise (0.10.0 > 0.9.0, a missing component counts as 0). Unparsable or equal/older: false.
+    public static func isNewerRelease(current: String, latest: String) -> Bool {
+        guard let a = components(current), let b = components(latest) else { return false }
+        for i in 0..<max(a.count, b.count) {
+            let x = i < a.count ? a[i] : 0
+            let y = i < b.count ? b[i] : 0
+            if x != y { return y > x }
+        }
+        return false
+    }
+
     /// True when `latest` is not older than or equal to `current`. Unparsable: any difference counts.
     public static func isUpdateAvailable(current: String, latest: String) -> Bool {
         guard current != latest else { return false }

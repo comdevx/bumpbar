@@ -14,7 +14,25 @@ public struct PopoverState: Equatable, Sendable {
     public var groups: [GroupState] = []
     public var emptySources = ""
     public var footer: FooterState?
+    /// A newer Bumpbar release (banner between header and list); nil = no banner.
+    public var update: UpdateBanner?
+    /// Version line under the header (frame 11C); `.none` while the banner shows.
+    public var versionLine: VersionLine = .none
     public init() {}
+}
+
+public enum VersionLine: Equatable, Sendable {
+    case none
+    /// "Bumpbar X . latest version" with a green check: a lookup succeeded and no newer release exists.
+    case latest(String)
+    /// "Bumpbar X": no successful lookup yet, offline, no fetcher, or the newer release was hidden.
+    case plain(String)
+}
+
+public struct UpdateBanner: Equatable, Sendable {
+    public var latest: String
+    public var current: String
+    public init(latest: String, current: String) { self.latest = latest; self.current = current }
 }
 
 public struct GroupState: Identifiable, Equatable, Sendable {
@@ -104,6 +122,8 @@ public struct PopoverActions: Sendable {
     public var toggleMajor: @Sendable @MainActor (String) -> Void = { _ in }
     public var setFilter: @Sendable @MainActor (String) -> Void = { _ in }
     public var dismissRun: @Sendable @MainActor () -> Void = {}
+    public var downloadUpdate: @Sendable @MainActor () -> Void = {}
+    public var dismissUpdate: @Sendable @MainActor () -> Void = {}
     public init() {}
     public static let none = PopoverActions()
 }

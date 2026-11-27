@@ -15,7 +15,7 @@ public struct PopoverRoot: View {
             actions: model.actions(
                 openSettings: { [openWindow] in NSApp.activate(ignoringOtherApps: true); openWindow(id: WindowID.settings) },
                 openLog: { [openWindow] in NSApp.activate(ignoringOtherApps: true); openWindow(id: WindowID.log) }),
-            maxListHeight: max(240, (NSScreen.main?.visibleFrame.height ?? 900) * 0.75 - 140))
+            maxListHeight: max(240, (NSScreen.main?.visibleFrame.height ?? 900) * 0.75 - 195))
         .background(WindowFitter())
     }
 }
@@ -93,7 +93,7 @@ public final class AppServices {
         model = Self.makeModel(arguments: arguments, environment: ProcessInfo.processInfo.environment,
                                checker: SourceChecker(runner: runner), runner: updater,
                                defaults: qaDefaults ?? .standard, notifier: notifier, resultsStore: resultsStore,
-                               runStateStore: runStateStore,
+                               runStateStore: runStateStore, releaseFetcher: GitHubReleaseFetcher(),
                                loginItem: qaOpen == nil ? ServiceLoginItem() : QALoginItem())
         if qaOpen == nil { model.restoreAtLaunch() }
         model.confirmQuitDuringRun = { Self.confirmQuit() }
@@ -107,13 +107,14 @@ public final class AppServices {
     static func makeModel(arguments: [String], environment: [String: String],
                           checker: any Checking, runner: any Updating, defaults: UserDefaults,
                           notifier: (any Notifying)?, resultsStore: ResultsStore, runStateStore: RunStateStore?,
-                          loginItem: (any LoginItemControlling)?) -> AppModel {
-        let persist = persistsResults(arguments: arguments, environment: environment)
+                          releaseFetcher: (any ReleaseFetching)? = nil, loginItem: (any LoginItemControlling)?) -> AppModel {
+        let real = persistsResults(arguments: arguments, environment: environment)
         return AppModel(checker: checker, runner: runner, defaults: defaults,
-                        notifier: notifier, resultsStore: persist ? resultsStore : nil, runStateStore: runStateStore,
-                        loginItem: loginItem)
+                        notifier: notifier, resultsStore: real ? resultsStore : nil, runStateStore: runStateStore,
+                        loginItem: loginItem, releaseFetcher: real ? releaseFetcher : nil)
     }
 
+    /// Same predicate decides the network: QA and demo launches get NO release fetcher (no request to GitHub).
     /// QA (`--qa-password-check`, `--qa-open`) and demo (`BUMPBAR_DEMO_ITEMS`) launches must never overwrite the real
     /// last-results.json (they would make the next normal launch show made-up or empty results).
     nonisolated public static func persistsResults(arguments: [String], environment: [String: String]) -> Bool {

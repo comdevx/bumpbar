@@ -5,14 +5,143 @@
   "scale": 2,
   "frameRect": {
     "w": 360,
-    "h": 205.27
+    "h": 227.56
   },
-  "createdAt": "2026-11-26T11:09:51.870Z",
+  "createdAt": "2026-11-27T10:31:34.915Z",
   "keys": {
+    "vline": {
+      "rect": {
+        "x": 14,
+        "y": 54.19,
+        "w": 334,
+        "h": 14.3
+      },
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "justify-content": "normal",
+        "align-items": "center",
+        "gap": 6,
+        "width": 334,
+        "height": 14.3,
+        "padding-top": 0,
+        "padding-right": 0,
+        "padding-bottom": 0,
+        "padding-left": 0,
+        "margin-top": 0,
+        "margin-bottom": 8,
+        "font-size": 11,
+        "font-weight": "400",
+        "line-height": 14.3,
+        "color": "rgba(110,110,115,1)",
+        "background-color": "rgba(0,0,0,0)",
+        "background-image": "none",
+        "border-top-width": 0,
+        "border-top-color": "rgba(110,110,115,1)",
+        "border-bottom-width": 0,
+        "border-bottom-color": "rgba(110,110,115,1)",
+        "border-radius": 0,
+        "box-shadow": "none",
+        "text-align": "start",
+        "white-space": "normal",
+        "overflow-y": "visible",
+        "opacity": "1"
+      },
+      "text": "Bumpbar 0.2.0 · latest version",
+      "childCount": 2,
+      "selector": "[data-m=\"vline\"]"
+    },
+    "vline-icon": {
+      "rect": {
+        "x": 14,
+        "y": 55.33,
+        "w": 12,
+        "h": 12
+      },
+      "style": {
+        "display": "block",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "justify-content": "normal",
+        "align-items": "normal",
+        "gap": "normal",
+        "width": 12,
+        "height": 12,
+        "padding-top": 0,
+        "padding-right": 0,
+        "padding-bottom": 0,
+        "padding-left": 0,
+        "margin-top": 0,
+        "margin-bottom": 0,
+        "font-size": 11,
+        "font-weight": "400",
+        "line-height": 14.3,
+        "color": "rgba(48,209,88,1)",
+        "background-color": "rgba(0,0,0,0)",
+        "background-image": "none",
+        "border-top-width": 0,
+        "border-top-color": "rgba(48,209,88,1)",
+        "border-bottom-width": 0,
+        "border-bottom-color": "rgba(48,209,88,1)",
+        "border-radius": 0,
+        "box-shadow": "none",
+        "text-align": "start",
+        "white-space": "normal",
+        "overflow-y": "hidden",
+        "opacity": "1"
+      },
+      "text": "",
+      "childCount": 1,
+      "selector": "[data-m=\"vline-icon\"]"
+    },
+    "vline-text": {
+      "rect": {
+        "x": 32,
+        "y": 54.19,
+        "w": 156.58,
+        "h": 14.3
+      },
+      "style": {
+        "display": "block",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "justify-content": "normal",
+        "align-items": "normal",
+        "gap": "normal",
+        "width": 156.58,
+        "height": 14.3,
+        "padding-top": 0,
+        "padding-right": 0,
+        "padding-bottom": 0,
+        "padding-left": 0,
+        "margin-top": 0,
+        "margin-bottom": 0,
+        "font-size": 11,
+        "font-weight": "400",
+        "line-height": 14.3,
+        "color": "rgba(110,110,115,1)",
+        "background-color": "rgba(0,0,0,0)",
+        "background-image": "none",
+        "border-top-width": 0,
+        "border-top-color": "rgba(110,110,115,1)",
+        "border-bottom-width": 0,
+        "border-bottom-color": "rgba(110,110,115,1)",
+        "border-radius": 0,
+        "box-shadow": "none",
+        "text-align": "start",
+        "white-space": "normal",
+        "overflow-y": "visible",
+        "opacity": "1"
+      },
+      "text": "Bumpbar 0.2.0 · latest version",
+      "childCount": 0,
+      "selector": "[data-m=\"vline-text\"]"
+    },
     "empty": {
       "rect": {
         "x": 0,
-        "y": 55.19,
+        "y": 77.48,
         "w": 360,
         "h": 150.08
       },
@@ -55,7 +184,7 @@
     "empty-title": {
       "rect": {
         "x": 20,
-        "y": 139.08,
+        "y": 161.38,
         "w": 320,
         "h": 16.89
       },
@@ -98,7 +227,7 @@
     "empty-sub": {
       "rect": {
         "x": 20,
-        "y": 158.97,
+        "y": 181.27,
         "w": 320,
         "h": 14.3
       },

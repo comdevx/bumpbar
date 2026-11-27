@@ -25,6 +25,8 @@ public protocol SystemActions: Sendable {
     func openSoftwareUpdate()
     func revealInFinder(_ path: String)
     func openFolder(_ path: String)
+    /// Opens a web page in the default browser (only ever called with a validated Bumpbar release URL).
+    func openURL(_ url: URL)
 }
 
 /// Reads per-item log files (for the inline tail and the log window).
@@ -62,5 +64,8 @@ public struct WorkspaceSystemActions: SystemActions {
     }
     public func openFolder(_ path: String) {
         DispatchQueue.main.async { NSWorkspace.shared.open(URL(fileURLWithPath: (path as NSString).expandingTildeInPath)) }
+    }
+    public func openURL(_ url: URL) {
+        DispatchQueue.main.async { NSWorkspace.shared.open(url) }
     }
 }

@@ -1,8 +1,8 @@
 # Bumpbar
 
 Personal macOS menu bar app that checks Homebrew, App Store (mas), npm/pnpm globals, rustup, uv
-tools and macOS for updates and runs the safe ones. Personal use on this Mac only; local git, no
-remote (D-002). Plan: `docs/plans/2026-11-26-bumpbar.md`. Decisions and their reasons:
+tools and macOS for updates and runs the safe ones. Public MIT repo github.com/comdevx/bumpbar
+(D-010); free dmg on GitHub Releases (D-011); new-version notice, no self-install (D-012). Plan: `docs/plans/2026-11-26-bumpbar.md`. Decisions and their reasons:
 `docs/decisions.md` (never reverse one silently). Tasks: `docs/task.md` + `docs/tasks/`.
 
 ## Build and test
@@ -15,9 +15,9 @@ Every compile and test goes through the machine queue (`~/.claude/bin/heavy-lock
 | Real read-only check commands through the parsers | `BUMPBAR_INTEGRATION=1` + the test command |
 | Real sudo, cancel and wrong-password paths only (no password needed) | `BUMPBAR_SUDO_INTEGRATION=1` + `swift test --filter Sudo` |
 | Real npm update end to end | `npm install -g ms@2.0.0`, then `BUMPBAR_E2E=1` + the test command, then `npm uninstall -g ms` |
-| Mockup fidelity (9 frames, 2 pt tolerance) | `scripts/fidelity.sh [out-dir]` (default `.build/fidelity`) |
+| Mockup fidelity (10 frames, 2 pt tolerance) | `scripts/fidelity.sh [out-dir]` (default `.build/fidelity`) |
 | Re-render the app icon after editing `Resources/icon/AppIcon.svg` | `scripts/make-icon.sh` (writes `AppIcon.icns`, committed) |
-| Release dmg + checksum in `dist/` (ad hoc signed, not notarized) | `scripts/make-dmg.sh`, then `gh release create v<version> dist/*` |
+| Release dmg + checksum in `dist/` (ad hoc signed, not notarized) | pick the version by semver (fix = patch, feature = minor), edit `Models.swift`, `scripts/make-dmg.sh`, then `gh release create v<version> dist/*` |
 | Build, sign ad hoc, install `~/Applications/Bumpbar.app` | `scripts/build-app.sh` (re-execs through heavy-lock, quits the running app first) |
 
 Owner-present checks (need the real Mac password; never run them without the owner):
@@ -28,11 +28,20 @@ Owner-present checks (need the real Mac password; never run them without the own
 
 `Bumpbar --qa-open <settings|settings-hint|log|log-long|log-switch|password-preview|password-wrong|popover-state=NAME[>NAME2]>`
 opens that window or popover state with fixture content (NAME: list, long, many, updating, finished, empty,
-filter, more; the second state replaces the first after 12 s). Read the real frames with System Events
+filter, more, selfupdate; the second state replaces the first after 12 s). Read the real frames with System Events
 (`{name, position, size} of every window`); never touches sudo or real data. Quit the running app first.
 
 `BUMPBAR_DEMO_ITEMS=N` launches the app with N made-up npm items and no checks. QA and demo
-launches never write `last-results.json`.
+launches never write `last-results.json` and never make the GitHub release request (no fetcher is wired,
+tested in `ReleaseLookupWiringTests`). `popover-state=selfupdate` fakes running 0.1.0 and release 0.2.0.
+
+Version line (frame 11C): every popover shows `Bumpbar <version>` under the header (with a green check and "latest version" after a successful lookup), replaced by the banner when a newer release is shown.
+
+New-version notice (D-012): every check (scheduled and manual) makes one GET to
+`https://api.github.com/repos/comdevx/bumpbar/releases/latest`; only `https://github.com/comdevx/bumpbar/releases/...`
+page URLs are ever opened. `scripts/make-dmg.sh` refuses (before building) a version that already has a
+release or is not newer than the latest one (`--check-only` runs just that guard; skipped with a warning
+when `gh` is missing or the lookup fails).
 
 ## Rules that are easy to break
 

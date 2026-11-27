@@ -24,7 +24,7 @@ public enum QAOpen {
     }
 
     public enum PopoverScenario: String, Equatable, Sendable, CaseIterable {
-        case list, long, many, updating, finished, empty, filter, more
+        case list, long, many, updating, finished, empty, filter, more, selfupdate
     }
 
     public static let popoverStepSeconds = 12.0
@@ -182,6 +182,10 @@ extension AppModel {
             }, running: false, logTails: QAFixtures.runTails)
             qaSetRunNote("7 updated · 1 failed · 1 skipped")
         case .empty: setResults([], checkedAt: at)
+        case .selfupdate:
+            setResults([], checkedAt: at)
+            qaShowRelease(LatestRelease(version: "0.2.0", pageURL: URL(string: "https://github.com/comdevx/bumpbar/releases/tag/v0.2.0")!),
+                          running: "0.1.0")
         case .filter:
             setResults(QAFixtures.long, checkedAt: at)
             filterText = "formula1"

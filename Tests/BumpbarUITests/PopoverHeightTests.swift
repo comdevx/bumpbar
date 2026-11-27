@@ -39,7 +39,7 @@ struct PopoverHeightTests {
     @Test func firstPassAndSettledHeightsAreCapped() {
         let state = Self.longState()
         let natural = Self.naturalHeight(state)
-        let limit = Self.maxList + 140 + 2   // list cap + header, filter and footer allowance
+        let limit = Self.maxList + 163 + 2   // list cap + header, version line (22.3), filter and footer allowance
         #expect(natural > limit + 200, "fixture must be much taller than the cap (natural \(natural))")
 
         let v = Self.host(state)
@@ -61,6 +61,6 @@ struct PopoverHeightTests {
         let short = v.fittingSize.height
         let natural = Self.naturalHeight(Fixtures.populated())
         #expect(short < tall)
-        #expect(abs(short - min(natural, Self.maxList + 140)) < 4 || short <= natural + 1, "short \(short) natural \(natural)")
+        #expect(abs(short - min(natural, Self.maxList + 163)) < 4 || short <= natural + 1, "short \(short) natural \(natural)")
     }
 }

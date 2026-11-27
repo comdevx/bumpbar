@@ -27,6 +27,11 @@ Optional per source: [Homebrew](https://brew.sh) in `/opt/homebrew`, `mas` for t
 (`brew install mas`, and be signed in to the App Store), npm, pnpm, rustup, uv. A source whose tool is
 missing is simply hidden. Updates marked "password" need an administrator account.
 
+New versions: with every check Bumpbar asks GitHub (one request, nothing about you is sent) whether a
+newer release exists and, if so, shows a banner with a **Download** button that opens the release page in
+your browser. The popover always shows the running version under the header, with a check mark when it is the latest. It never downloads or installs anything itself. Installing the new version needs **Open
+Anyway** again (or the `xattr` command above), because each download is quarantined and ad hoc signed.
+
 Checksum: each release has a `.sha256` file; verify with `shasum -a 256 -c Bumpbar-<version>.dmg.sha256`.
 
 To uninstall: quit Bumpbar (gear button → Quit Bumpbar), delete `/Applications/Bumpbar.app`, and

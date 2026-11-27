@@ -33,6 +33,10 @@ struct FidelityTests {
         let r = try Fidelity.run(frame: "empty", view: PopoverView(state: Fixtures.empty()), width: 360, known: Self.known["empty"] ?? [:])
         check("empty", r)
     }
+    @Test func selfupdate() throws {
+        let r = try Fidelity.run(frame: "selfupdate", view: PopoverView(state: Fixtures.selfUpdate()), width: 360, known: Self.known["selfupdate"] ?? [:])
+        check("selfupdate", r)
+    }
     @Test func settings() throws {
         let view = MockWindowChrome(title: "Bumpbar Settings") { SettingsView(model: Fixtures.settingsModel()) }.frame(width: 460)
         let r = try Fidelity.run(frame: "settings", view: view, width: 460, known: Self.known["settings"] ?? [:])

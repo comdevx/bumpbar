@@ -5,16 +5,16 @@
   "scale": 2,
   "frameRect": {
     "w": 360,
-    "h": 305.94
+    "h": 328.23
   },
-  "createdAt": "2026-11-26T11:10:23.404Z",
+  "createdAt": "2026-11-27T10:31:41.859Z",
   "keys": {
     "pop": {
       "rect": {
         "x": 0,
         "y": 0,
         "w": 360,
-        "h": 305.94
+        "h": 328.23
       },
       "style": {
         "display": "block",
@@ -24,7 +24,7 @@
         "align-items": "normal",
         "gap": "normal",
         "width": 360,
-        "height": 305.94,
+        "height": 328.23,
         "padding-top": 0,
         "padding-right": 0,
         "padding-bottom": 0,
@@ -48,8 +48,8 @@
         "overflow-y": "hidden",
         "opacity": "1"
       },
-      "text": "14 updates available Last checked today 09:00 · next tomorrow 09:00 Homebrew 1 Update group flutter 3.29.3 → 3.50.1 Update macOS 2 macOS Tahoe 26.7.3 RESTART 26.6.2 → 26.7.3 · + Safari 27.2 Open Softw",
-      "childCount": 3,
+      "text": "14 updates available Last checked today 09:00 · next tomorrow 09:00 Bumpbar 0.2.0 · latest version Homebrew 1 Update group flutter 3.29.3 → 3.50.1 Update macOS 2 macOS Tahoe 26.7.3 RESTART 26.6.2 → 26",
+      "childCount": 4,
       "selector": ":scope"
     },
     "title": {
@@ -141,7 +141,7 @@
     "group-name": {
       "rect": {
         "x": 14,
-        "y": 69.19,
+        "y": 91.48,
         "w": 59.17,
         "h": 14.3
       },
@@ -184,7 +184,7 @@
     "group-count": {
       "rect": {
         "x": 79.17,
-        "y": 68.83,
+        "y": 91.13,
         "w": 17.08,
         "h": 15
       },
@@ -227,7 +227,7 @@
     "row": {
       "rect": {
         "x": 0,
-        "y": 89.48,
+        "y": 111.78,
         "w": 360,
         "h": 42.19
       },
@@ -270,7 +270,7 @@
     "row-name": {
       "rect": {
         "x": 14,
-        "y": 94.48,
+        "y": 116.78,
         "w": 263.83,
         "h": 16.89
       },
@@ -313,7 +313,7 @@
     "row-version": {
       "rect": {
         "x": 14,
-        "y": 112.38,
+        "y": 134.67,
         "w": 263.83,
         "h": 14.3
       },
@@ -356,7 +356,7 @@
     "row-update": {
       "rect": {
         "x": 285.83,
-        "y": 99.78,
+        "y": 122.08,
         "w": 62.17,
         "h": 21.59
       },
@@ -399,7 +399,7 @@
     "update-all": {
       "rect": {
         "x": 12,
-        "y": 271.05,
+        "y": 293.34,
         "w": 108.83,
         "h": 24.89
       },
@@ -442,7 +442,7 @@
     "footer-note": {
       "rect": {
         "x": 128.83,
-        "y": 276.34,
+        "y": 298.64,
         "w": 160.23,
         "h": 14.3
       },
@@ -481,6 +481,49 @@
       "text": "3 ask for password · 5 skipped",
       "childCount": 0,
       "selector": ".fnote"
+    },
+    "vline": {
+      "rect": {
+        "x": 14,
+        "y": 54.19,
+        "w": 334,
+        "h": 14.3
+      },
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "justify-content": "normal",
+        "align-items": "center",
+        "gap": 6,
+        "width": 334,
+        "height": 14.3,
+        "padding-top": 0,
+        "padding-right": 0,
+        "padding-bottom": 0,
+        "padding-left": 0,
+        "margin-top": 0,
+        "margin-bottom": 8,
+        "font-size": 11,
+        "font-weight": "400",
+        "line-height": 14.3,
+        "color": "rgba(152,152,157,1)",
+        "background-color": "rgba(0,0,0,0)",
+        "background-image": "none",
+        "border-top-width": 0,
+        "border-top-color": "rgba(152,152,157,1)",
+        "border-bottom-width": 0,
+        "border-bottom-color": "rgba(152,152,157,1)",
+        "border-radius": 0,
+        "box-shadow": "none",
+        "text-align": "start",
+        "white-space": "normal",
+        "overflow-y": "visible",
+        "opacity": "1"
+      },
+      "text": "Bumpbar 0.2.0 · latest version",
+      "childCount": 2,
+      "selector": ".vline"
     }
   }
 }

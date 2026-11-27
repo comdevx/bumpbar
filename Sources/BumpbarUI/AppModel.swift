@@ -66,6 +66,10 @@ public final class AppModel {
     @ObservationIgnored private let resultsStore: ResultsStore?
     @ObservationIgnored private let runStateStore: RunStateStore?
     @ObservationIgnored private let loginItem: (any LoginItemControlling)?
+    /// nil: no release lookup (QA and demo launches, most tests).
+    @ObservationIgnored private let releaseFetcher: (any ReleaseFetching)?
+    @ObservationIgnored private(set) var appVersion: String
+    @ObservationIgnored private var releaseTask: Task<Void, Never>?
     /// Pause after a wake before checking (the network needs a moment). Tests pass 0.
     @ObservationIgnored private let wakeDelay: TimeInterval
     /// App shell hooks for quitting: confirm while a run is active, wipe secrets, terminate.
@@ -84,6 +88,10 @@ public final class AppModel {
     public private(set) var nextScheduledRun: Date?
     public private(set) var loginStatus: LoginItemStatus = .notRegistered
     public private(set) var loginError: String?
+    /// Latest GitHub release seen by a successful lookup; a failed lookup keeps the previous value.
+    public private(set) var latestRelease: LatestRelease?
+    /// Version whose banner the user hid (persisted).
+    public private(set) var dismissedUpdateVersion: String?
 
     // MARK: Run progress
     public private(set) var runItems: [ItemRunState] = []
@@ -119,6 +127,7 @@ public final class AppModel {
     enum Keys {
         static let openAtLogin = "openAtLogin", notify = "notifyOnNew", hour = "dailyHour", minute = "dailyMinute"
         static let disabledSources = "disabledSources", collapsed = "collapsedGroups"
+        static let dismissedAppUpdate = "dismissedAppUpdateVersion"
     }
 
     public init(
@@ -128,6 +137,7 @@ public final class AppModel {
         calendar: Calendar = .current,
         notifier: (any Notifying)? = nil, resultsStore: ResultsStore? = nil, runStateStore: RunStateStore? = nil,
         loginItem: (any LoginItemControlling)? = nil, wakeDelay: TimeInterval = 10,
+        releaseFetcher: (any ReleaseFetching)? = nil, appVersion: String = BumpbarCore.version,
         currentMacOSVersion: String = {
             let v = ProcessInfo.processInfo.operatingSystemVersion
             return "\(v.majorVersion).\(v.minorVersion).\(v.patchVersion)"
@@ -137,6 +147,8 @@ public final class AppModel {
         self.defaults = defaults; self.now = now; self.calendar = calendar; self.currentMacOSVersion = currentMacOSVersion
         self.notifier = notifier; self.resultsStore = resultsStore; self.runStateStore = runStateStore
         self.loginItem = loginItem; self.wakeDelay = wakeDelay
+        self.releaseFetcher = releaseFetcher; self.appVersion = appVersion
+        dismissedUpdateVersion = defaults.string(forKey: Keys.dismissedAppUpdate)
         openAtLogin = loginItem.map { $0.status == .enabled } ?? defaults.object(forKey: Keys.openAtLogin) as? Bool ?? false
         if let loginItem { loginStatus = loginItem.status }
         notifyOnNew = defaults.object(forKey: Keys.notify) as? Bool ?? true
@@ -188,6 +200,14 @@ public final class AppModel {
         var s = PopoverState()
         s.isBusy = isBusy
         s.subtitle = subtitleText()
+        s.update = availableRelease.map { UpdateBanner(latest: $0.version, current: appVersion) }
+        if s.update == nil {
+            if let r = latestRelease, !VersionPolicy.isNewerRelease(current: appVersion, latest: r.version) {
+                s.versionLine = .latest(appVersion)
+            } else {
+                s.versionLine = .plain(appVersion)
+            }
+        }
         if isRunning || !runItems.isEmpty {
             buildRunState(&s)
             return s
@@ -364,6 +384,42 @@ public final class AppModel {
         s.footer = isRunning ? .stop(requested: stopRequested) : .done
     }
 
+    // MARK: New Bumpbar version (D-012)
+
+    /// The release to announce: strictly newer than the running version and not the one the user hid.
+    public var availableRelease: LatestRelease? {
+        guard let r = latestRelease, r.version != dismissedUpdateVersion,
+              VersionPolicy.isNewerRelease(current: appVersion, latest: r.version) else { return nil }
+        return r
+    }
+
+    /// Hides the banner for the shown version; a newer release shows it again.
+    public func dismissUpdate() {
+        guard let r = availableRelease else { return }
+        dismissedUpdateVersion = r.version
+        defaults.set(r.version, forKey: Keys.dismissedAppUpdate)
+    }
+
+    /// Opens the release page in the browser (validated again here: only Bumpbar release pages are ever opened).
+    public func downloadUpdate() {
+        guard let r = availableRelease, ReleaseCheck.isTrustedPageURL(r.pageURL) else { return }
+        system.openURL(r.pageURL)
+    }
+
+    /// Starts the lookup next to a check; never awaited by the check. A failed lookup keeps the last known release.
+    private func startReleaseLookup() {
+        guard let releaseFetcher else { return }
+        releaseTask?.cancel()
+        releaseTask = Task { [weak self] in
+            let found = await releaseFetcher.fetchLatest()
+            guard !Task.isCancelled, let found else { return }
+            self?.latestRelease = found
+        }
+    }
+
+    /// Waits for the lookup started by the last check (tests).
+    func waitForReleaseLookup() async { await releaseTask?.value }
+
     // MARK: Actions
 
     /// Runs the checks for every enabled source. Ignored while a check or an update runs.
@@ -371,6 +427,7 @@ public final class AppModel {
         guard !isChecking, !isRunning else { return }
         guard await runner.beginCheck() else { return }
         isChecking = true
+        startReleaseLookup()
         let previous = results.isEmpty && lastChecked == nil ? nil : Array(results.values)
         let fresh = await checker.checkAll(enabledTargets)
         for r in fresh { results[r.target] = r }
@@ -411,6 +468,8 @@ public final class AppModel {
     public func startScheduling() async {
         schedulingStarted = true
         armTimer()
+        // The known release is not persisted: look it up at launch unless the catch-up check below does it.
+        if !checkIsMissed { startReleaseLookup() }
         await checkIfMissed()
     }
 
@@ -419,7 +478,9 @@ public final class AppModel {
         scheduleTimer?.invalidate()
         let next = Schedule.nextRun(after: now(), at: dailyTime, calendar: calendar)
         nextScheduledRun = next
-        let timer = Timer(fire: next, interval: 0, repeats: false) { [weak self] _ in
+        // Relative to the model's clock, not an absolute date: with an injected clock an absolute date can already
+        // be in the real past and fire at once (and re-arm in a loop).
+        let timer = Timer(timeInterval: max(0, next.timeIntervalSince(now())), repeats: false) { [weak self] _ in
             Task { @MainActor in await self?.scheduledRunFired() }
         }
         RunLoop.main.add(timer, forMode: .common)
@@ -634,6 +695,8 @@ public final class AppModel {
         a.toggleMajor = { [weak self] id in self?.toggleMajor(id) }
         a.setFilter = { [weak self] t in self?.filterText = t }
         a.dismissRun = { [weak self] in self?.dismissRun() }
+        a.downloadUpdate = { [weak self] in self?.downloadUpdate() }
+        a.dismissUpdate = { [weak self] in self?.dismissUpdate() }
         return a
     }
 }
@@ -641,7 +704,11 @@ public final class AppModel {
 // MARK: - QA hooks (`--qa-open`; see QAOpen)
 
 extension AppModel {
-    func qaResetViews() { expandedMore = []; expandedMajor = [] }
+    func qaResetViews() { expandedMore = []; expandedMajor = []; latestRelease = nil }
+    /// QA only: pretends the running app is `running` and `release` is the latest GitHub release.
+    func qaShowRelease(_ release: LatestRelease, running: String) {
+        appVersion = running; dismissedUpdateVersion = nil; latestRelease = release
+    }
     func qaSetRunNote(_ note: String?) { runNote = note }
     func qaSetViewedLog(_ content: LogContent?) { viewedLog = content }
 }

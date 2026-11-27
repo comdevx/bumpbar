@@ -18,6 +18,8 @@ public struct PopoverView: View {
     public var body: some View {
         VStack(spacing: 0) {
             header
+            if let update = state.update { updateBanner(update) }
+            versionLine
             if let placeholder = state.filterPlaceholder { filterField(placeholder) }
             listSection
             footer
@@ -75,6 +77,67 @@ public struct PopoverView: View {
         }
         .buttonStyle(.plain)
         .help(help)
+    }
+
+    // MARK: New Bumpbar version
+
+    @ViewBuilder private var versionLine: some View {
+        switch state.versionLine {
+        case .none: EmptyView()
+        case .latest(let v):
+            HStack(spacing: 6) {
+                Image(systemName: "checkmark.circle").font(.system(size: 11)).foregroundStyle(theme.green)
+                    .frame(width: 12, height: 12)
+                    .measured("vline-icon")
+                Text("Bumpbar \(v) · latest version").font(.ui(11)).foregroundStyle(theme.fg2)
+                    .line(Metric.lh(11)).fixedSize()
+                    .measured("vline-text", fontSize: 11)
+                Spacer(minLength: 0)
+            }
+            .measured("vline")
+            .padding(.leading, 14).padding(.trailing, 12).padding(.bottom, 8)
+        case .plain(let v):
+            HStack(spacing: 6) {
+                Text("Bumpbar \(v)").font(.ui(11)).foregroundStyle(theme.fg2)
+                    .line(Metric.lh(11)).fixedSize()
+                    .measured("vline-text", fontSize: 11)
+                Spacer(minLength: 0)
+            }
+            .measured("vline")
+            .padding(.leading, 14).padding(.trailing, 12).padding(.bottom, 8)
+        }
+    }
+
+    private func updateBanner(_ u: UpdateBanner) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: "arrow.up.circle").font(.system(size: 16, weight: .regular)).foregroundStyle(theme.accent)
+                .frame(width: 18, height: 18)
+                .measured("self-update-icon")
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Bumpbar \(u.latest) is available").font(.ui(12, .semibold)).foregroundStyle(theme.fg)
+                    .line(Metric.lh(12)).frame(maxWidth: .infinity, alignment: .leading)
+                    .measured("self-update-title", fontSize: 12)
+                Text("You have \(u.current)").font(.ui(11)).foregroundStyle(theme.fg2)
+                    .line(Metric.lh(11)).frame(maxWidth: .infinity, alignment: .leading)
+                    .measured("self-update-sub", fontSize: 11)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            PillButton(title: "Download") { actions.downloadUpdate() }
+                .accessibilityLabel("Download Bumpbar \(u.latest)")
+                .measured("self-update-download", fontSize: 12)
+            Button { actions.dismissUpdate() } label: {
+                Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).foregroundStyle(theme.fg2)
+                    .frame(width: 20, height: 20).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Hide until the next version")
+            .accessibilityLabel("Hide until the next version")
+            .measured("self-update-dismiss")
+        }
+        .padding(.top, 7).padding(.trailing, 6).padding(.bottom, 7).padding(.leading, 10)
+        .background(theme.accent.opacity(0.10), in: RoundedRectangle(cornerRadius: 8))
+        .measured("self-update")
+        .padding(.leading, 14).padding(.trailing, 12).padding(.bottom, 10)
     }
 
     // MARK: Filter

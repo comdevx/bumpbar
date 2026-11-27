@@ -11,4 +11,4 @@
 | 7 | Bug: popover window taller than its content | ✅ | [task-7](tasks/task-7.md) |
 | 8 | Bug sweep: window frames that do not follow content (popover shrink, password panel) | ✅ | [task-8](tasks/task-8.md) |
 | 9 | App icon | ✅ | [task-9](tasks/task-9.md) |
-| 10 | New-version notice: check GitHub Releases, banner in the popover, release guard | 🔄 | [task-10](tasks/task-10.md) |
+| 10 | New-version notice and version line (released as 0.2.0) | ✅ | [task-10](tasks/task-10.md) |

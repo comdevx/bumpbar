@@ -44,6 +44,7 @@ final class StubSystem: SystemActions, @unchecked Sendable {
     func openSoftwareUpdate() { calls.append("softwareupdate") }
     func revealInFinder(_ path: String) { calls.append("reveal:\(path)") }
     func openFolder(_ path: String) { calls.append("folder:\(path)") }
+    func openURL(_ url: URL) { calls.append("url:\(url.absoluteString)") }
 }
 
 final class StubLogReader: LogReading, @unchecked Sendable {

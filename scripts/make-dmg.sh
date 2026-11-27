@@ -8,6 +8,50 @@ cd "$(dirname "$0")/.."
 VERSION="$(sed -nE 's/^public let version = "([^"]+)".*/\1/p' Sources/BumpbarCore/Models.swift)"
 [[ -n "$VERSION" ]] || { echo "cannot read version from Sources/BumpbarCore/Models.swift" >&2; exit 1; }
 
+# Release guard (D-012): the app announces the latest GitHub release when it is strictly newer than the running
+# version, so a dmg must never reuse a published version or go out with a version that is not newer.
+# Numeric component compare in plain bash (no `sort -V`: 0.10.0 must beat 0.9.0). Missing components count as 0.
+version_gt() {  # version_gt A B: true when A > B
+  local IFS=. i x y
+  local -a a b
+  a=(${1#[vV]}); b=(${2#[vV]})
+  for ((i = 0; i < ${#a[@]} || i < ${#b[@]}; i++)); do
+    x=${a[i]:-0}; y=${b[i]:-0}
+    [[ "$x" =~ ^[0-9]+$ && "$y" =~ ^[0-9]+$ ]] || return 1
+    ((10#$x > 10#$y)) && return 0
+    ((10#$x < 10#$y)) && return 1
+  done
+  return 1
+}
+
+release_guard() {
+  if ! command -v gh >/dev/null 2>&1 || ! gh auth status >/dev/null 2>&1; then
+    echo "warning: gh is missing or not logged in; skipping the release guard (version $VERSION is not checked against GitHub)" >&2
+    return 0
+  fi
+  local err out latest
+  if out=$(gh release view -R comdevx/bumpbar "v$VERSION" --json tagName -q .tagName 2>&1); then
+    echo "refusing to build: release v$VERSION already exists on GitHub. Bump the version in Sources/BumpbarCore/Models.swift (fix = patch, feature = minor) and run again." >&2
+    return 1
+  elif [[ "$out" != *"release not found"* ]]; then
+    echo "warning: could not look up release v$VERSION ($out); skipping the release guard" >&2
+    return 0
+  fi
+  if ! latest=$(gh release view -R comdevx/bumpbar --json tagName -q .tagName 2>&1); then
+    if [[ "$latest" == *"release not found"* ]]; then return 0; fi  # no release yet: any version is newer
+    echo "warning: could not look up the latest release ($latest); skipping the newer-than-latest check" >&2
+    return 0
+  fi
+  if ! version_gt "$VERSION" "$latest"; then
+    echo "refusing to build: version $VERSION is not newer than the latest release $latest. Bump the version in Sources/BumpbarCore/Models.swift and run again." >&2
+    return 1
+  fi
+  echo "release guard: $VERSION is newer than the latest release $latest"
+}
+
+release_guard || exit 1
+[[ "${1:-}" == "--check-only" ]] && exit 0
+
 scripts/build-app.sh --no-install
 
 STAGE="$(mktemp -d)"

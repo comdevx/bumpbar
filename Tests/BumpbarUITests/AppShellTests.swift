@@ -131,6 +131,21 @@ struct AppShellTests {
         #expect(m.nextScheduledRun != nil)
     }
 
+    /// Regression (2026-11-27): the daily timer was armed at the absolute date from the injected clock, so once
+    /// real time passed that date (fixture "tomorrow 09:00") it fired at once and `scheduledFireChecksAndRearms`
+    /// counted an extra check. The timer must wait for the interval the model's clock says is left.
+    @Test func armedTimerWaitsForTheModelClockInterval() async {
+        let checker = StubChecker()
+        let clock = Clock()
+        clock.date = cal.date(from: DateComponents(year: 2020, month: 1, day: 1, hour: 9, minute: 30))!
+        let m = makeModel(checker: checker, clock: clock)
+        m.setResults([], checkedAt: clock.date)     // not missed: no catch-up check
+        await m.startScheduling()
+        let before = checker.requested.count
+        try? await Task.sleep(for: .milliseconds(300))      // main run loop turns: a past-dated timer fires here
+        #expect(checker.requested.count == before, "timer fired early: \(checker.requested.count - before) extra checks")
+    }
+
     @Test func checkIsBlockedWhileAnUpdateRuns() async {
         let updater = StubUpdater()
         updater.busy = true     // core refuses beginCheck during a run

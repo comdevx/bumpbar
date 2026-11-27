@@ -14,6 +14,8 @@ enum Fixtures {
         let m = AppModel(checker: StubChecker(), runner: StubUpdater(), system: StubSystem(), logReader: StubLogReader(),
                          defaults: defaults, now: { date(9, 30) }, calendar: calendar, currentMacOSVersion: "26.6.2")
         m.setResults(results, checkedAt: checked ? date(9, 0) : nil)
+        // Mockup frames show "Bumpbar 0.2.0 · latest version": running 0.2.0, a lookup found release 0.2.0.
+        m.qaShowRelease(LatestRelease(version: "0.2.0", pageURL: URL(string: "https://github.com/comdevx/bumpbar/releases/tag/v0.2.0")!), running: "0.2.0")
         return m
     }
 
@@ -77,6 +79,14 @@ enum Fixtures {
     }
 
     static func empty() -> PopoverState { model(results: []).popoverState }
+
+    /// Frame 10: empty state with the new-version banner (0.2.0 available, 0.1.0 running).
+    static func selfUpdate() -> PopoverState {
+        var s = empty()
+        s.versionLine = .none
+        s.update = UpdateBanner(latest: "0.2.0", current: "0.1.0")
+        return s
+    }
 
     static func many() -> PopoverState {
         let hb = (1...8).map { item(.homebrewFormula, "formula\($0)", "1.0.\($0)", "1.1.\($0)") }
