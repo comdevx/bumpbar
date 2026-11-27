@@ -13,3 +13,4 @@
 | 9 | App icon | ✅ | [task-9](tasks/task-9.md) |
 | 10 | New-version notice and version line (released as 0.2.0) | ✅ | [task-10](tasks/task-10.md) |
 | 11 | Bug: tests that synchronised with fixed sleeps (flaky under load) | ✅ | [task-11](tasks/task-11.md) |
+| 12 | Touch ID instead of typing the admin password (deferred by owner) | ⬜ | [task-12](tasks/task-12.md) |
