@@ -54,3 +54,9 @@
 - Why: owner wants others to download and use it without paying for an Apple Developer account.
 - Verified: a quarantined copy (simulated browser download) is rejected by Gatekeeper (`spctl` "rejected"); after removing quarantine the app from the dmg launches.
 - Rejected: Developer ID signing + notarization ($99/year); Intel/universal build (fixed /opt/homebrew paths, untested).
+
+## D-012: Notify about new Bumpbar versions, do not self-install (2026-11-27)
+- Decision: the app checks GitHub Releases with every check and shows a banner with a Download button that opens the release page. Versions follow semantic versioning (`MAJOR.MINOR.PATCH`): fix -> patch, new feature -> minor. The version in `Models.swift` and the release tag `v<version>` must match.
+- Why: the app holds the user's sudo password during runs; a self-installing updater would turn a compromised release channel into silent password theft. A notice is small, adds no dependency and executes nothing downloaded.
+- Known cost: each manual update of the ad-hoc signed app needs "Open Anyway" again (new quarantined download, different ad-hoc signature).
+- Rejected: Sparkle with EdDSA-signed updates (key management, bundle changes; revisit if the app gets real users); no update notice at all.

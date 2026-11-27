@@ -15,6 +15,7 @@
     frame: #f-log .win             log window opened by "View log"
     frame: #f-password .alert      sudo password prompt (askpass helper)
     frame: #f-many .pop            37 updates: filter, collapsed groups, show more
+    frame: #f-selfupdate .pop      a newer Bumpbar release exists on GitHub (task 10)
   Data below is the real state of this Mac on 2026-11-26 after `brew upgrade`.
 -->
 <html lang="en">
@@ -242,6 +243,14 @@
   .more { display: flex; align-items: center; gap: 6px; padding: 6px 12px 6px 14px; font-size: 12px; color: var(--accent); }
   .more .sub { color: var(--fg2); }
   .more.major { color: var(--fg2); }
+  /* ---------- newer Bumpbar release (task 10) ---------- */
+  .upd { display: flex; align-items: center; gap: 8px; margin: 0 12px 10px 14px; padding: 7px 6px 7px 10px; border-radius: 8px; background: rgba(10, 132, 255, 0.10); }
+  .upd > svg { width: 18px; height: 18px; color: var(--accent); flex: none; }
+  .upd-text { flex: 1; min-width: 0; }
+  .upd-title { font-size: 12px; font-weight: 600; }
+  .upd-sub { font-size: 11px; color: var(--fg2); margin-top: 1px; }
+  .upd .icon-btn { width: 20px; height: 20px; }
+  .upd .icon-btn svg { width: 9px; height: 9px; }
   .badge-demo { display: flex; gap: 14px; margin-top: 10px; }
 </style>
 </head>
@@ -257,6 +266,8 @@
     <symbol id="i-lock" viewBox="0 0 16 16"><rect x="3.2" y="7" width="9.6" height="7" rx="1.6" fill="currentColor"/><path d="M5.3 7V5.2a2.7 2.7 0 0 1 5.4 0V7" fill="none" stroke="currentColor" stroke-width="1.5"/></symbol>
     <symbol id="i-chev" viewBox="0 0 16 16"><path d="m6 3.5 4.5 4.5L6 12.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m10.4 10.4 3.4 3.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-up" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 11.4v-6M5.4 7.6 8 5l2.6 2.6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-close" viewBox="0 0 16 16"><path d="m3 3 10 10M13 3 3 13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
     <symbol id="i-spin" viewBox="0 0 16 16"><path d="M8 1.8a6.2 6.2 0 1 0 6.2 6.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
   </defs>
 </svg>
@@ -685,6 +696,38 @@ npm error A complete log of this run can be found in: ~/.npm/_logs/2026-11-26T02
         <div class="bar-cell"><div class="bar dark"><span class="mb"><svg><use href="#i-down"/></svg><span class="count">14</span></span></div><div class="mb-cap">Updates</div></div>
         <div class="bar-cell"><div class="bar dark"><span class="mb"><svg class="spin"><use href="#i-spin"/></svg></span></div><div class="mb-cap">Checking / updating</div></div>
         <div class="bar-cell"><div class="bar dark"><span class="mb active"><svg><use href="#i-down"/></svg><span class="count">14</span></span></div><div class="mb-cap">Window open</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 10. newer Bumpbar release ============ -->
+  <section class="state" id="f-selfupdate">
+    <h2>10. New Bumpbar version</h2>
+    <p>Checked with the daily check (GitHub Releases). Download opens the release page in the browser; × hides the notice until a newer version comes out. The same notice sits above the list when there are updates.</p>
+    <div class="pop" data-m="pop">
+      <div class="hdr">
+        <div class="hdr-text">
+          <div class="hdr-title">No updates</div>
+          <div class="hdr-sub">Last checked today 09:00 · next tomorrow 09:00</div>
+        </div>
+        <button class="icon-btn"><svg><use href="#i-refresh"/></svg></button>
+        <button class="icon-btn"><svg><use href="#i-gear"/></svg></button>
+      </div>
+      <div class="upd" data-m="self-update">
+        <svg data-m="self-update-icon"><use href="#i-up"/></svg>
+        <div class="upd-text">
+          <div class="upd-title" data-m="self-update-title">Bumpbar 0.2.0 is available</div>
+          <div class="upd-sub" data-m="self-update-sub">You have 0.1.0</div>
+        </div>
+        <button class="btn" data-m="self-update-download">Download</button>
+        <button class="icon-btn" title="Hide until the next version" data-m="self-update-dismiss"><svg><use href="#i-close"/></svg></button>
+      </div>
+      <div class="list">
+        <div class="empty">
+          <svg><use href="#i-check"/></svg>
+          <div class="empty-title">Everything is up to date</div>
+          <div class="empty-sub">Homebrew · App Store · npm · pnpm · Rust · uv · macOS</div>
+        </div>
       </div>
     </div>
   </section>
