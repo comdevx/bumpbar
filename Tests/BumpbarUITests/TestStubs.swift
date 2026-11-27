@@ -36,6 +36,29 @@ final class StubUpdater: Updating, @unchecked Sendable {
     func stopAfterCurrent() async { stopCalls += 1 }
 }
 
+/// One-shot gate for stub scripts: `wait()` suspends until `open()` (either order). Replaces fixed sleeps that
+/// assumed the test would observe a mid-run state within a time window (flaky under load).
+final class Gate: @unchecked Sendable {
+    private let lock = NSLock()
+    private var opened = false
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+    func wait() async {
+        await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
+            let resumeNow = lock.withLock { () -> Bool in
+                if opened { return true }
+                waiting.append(c); return false
+            }
+            if resumeNow { c.resume() }
+        }
+    }
+    func open() {
+        let pending = lock.withLock { () -> [CheckedContinuation<Void, Never>] in
+            opened = true; defer { waiting = [] }; return waiting
+        }
+        pending.forEach { $0.resume() }
+    }
+}
+
 final class StubSystem: SystemActions, @unchecked Sendable {
     private(set) var copied: [String] = []
     private(set) var calls: [String] = []

@@ -229,19 +229,25 @@ struct AppModelTests {
         #expect(updater.ranItems.isEmpty)
     }
 
+    /// The stub run stays active until the test opens the gate: the mid-run checks no longer depend on observing
+    /// the state within a fixed window (it used to be 50 ms and failed under a loaded full `swift test`).
     @Test func runProgressEventsDriveTheRunState() async {
         let updater = StubUpdater()
+        let finishRun = Gate()
         updater.script = { u, items in
+            // Only the first run waits: a second run that wrongly starts while one is active returns at once,
+            // so it fails the `ranItems.count == 1` check below instead of hanging on the gate.
+            guard u.ranItems.count == 1 else { return nil }
             let a = ItemRunState(item: items[0], status: .queued), b = ItemRunState(item: items[1], status: .queued)
             u.emit(.runStarted([a, b]))
             var a1 = a; a1.status = .updating
             u.emit(.itemChanged(a1))
-            try? await Task.sleep(for: .milliseconds(50))
+            await finishRun.wait()
             return RunSummary(items: [ItemRunState(item: items[0], status: .done), ItemRunState(item: items[1], status: .failed(exitCode: 1, message: nil))], stopped: false)
         }
         let m = makeModel([target(.npm, [Fixtures.firebase, Fixtures.playwright])], updater: updater)
         let t = Task { await m.updateAll() }
-        for _ in 0..<100 where !m.isRunning || m.runItems.first?.status != .updating { try? await Task.sleep(for: .milliseconds(10)) }
+        for _ in 0..<500 where !m.isRunning || m.runItems.first?.status != .updating { try? await Task.sleep(for: .milliseconds(10)) }
         #expect(m.isRunning)
         #expect(m.popoverState.mode == .running)
         #expect(m.popoverState.title == "Updating 1 of 2")
@@ -249,6 +255,7 @@ struct AppModelTests {
         // A second run while one is active is ignored.
         await m.updateAll()
         #expect(updater.ranItems.count == 1)
+        finishRun.open()
         await t.value
         #expect(!m.isRunning)
         #expect(m.popoverState.footer == .done)

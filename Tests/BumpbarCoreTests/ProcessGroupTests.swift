@@ -45,8 +45,7 @@ struct ProcessGroupTests {
         #expect(r.timedOut)
         let pid = Int32(try String(contentsOfFile: pidFile, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0
         #expect(pid > 0)
-        try await Task.sleep(nanoseconds: 300_000_000)
-        #expect(kill(pid, 0) == -1, "grandchild \(pid) still alive")
+        #expect(await waitUntil { kill(pid, 0) == -1 }, "grandchild \(pid) still alive")
     }
 
     @Test func normalCommandStillWorks() async {

@@ -360,6 +360,10 @@ public final class PasswordBroker: @unchecked Sendable {
     public var requestRecords: [BrokerRequestRecord] { lock.withLock { records } }
     /// Connections refused (bad uid, bad peer, bad token, no item running, over the cap, malformed).
     public var refusedCount: Int { lock.withLock { refused } }
+    /// Test hooks: admitted connections still open, and requests waiting for the open prompt (tests wait on these
+    /// instead of sleeping for a fixed time).
+    var openConnectionCount: Int { lock.withLock { connections } }
+    var promptWaiterCount: Int { lock.withLock { waiters.count } }
 
     /// Test hook: the live buffer the password is stored in (not a copy).
     var ownedPasswordBuffer: UnsafeRawBufferPointer { UnsafeRawBufferPointer(start: passwordBuffer, count: Self.bufferCapacity) }

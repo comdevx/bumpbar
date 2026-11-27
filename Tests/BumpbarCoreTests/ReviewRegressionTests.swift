@@ -289,7 +289,7 @@ struct BrokerReviewTests {
         defer { b.wipe() }
         b.beginRunningItem("A")
         let late = Task { await b.handleRequest(pid: 1, prompt: "P") }
-        try await Task.sleep(nanoseconds: 100_000_000)
+        #expect(await waitUntil { prompter.promptCount == 1 }, "item A's prompt opened")
         _ = b.endItem(success: false, stderr: "")
         #expect(prompter.dismissCount == 1, "the open prompt is dismissed")
         b.beginRunningItem("B")
@@ -306,7 +306,7 @@ struct BrokerReviewTests {
         defer { b.wipe() }
         b.beginRunningItem("A")
         let late = Task { await b.handleRequest(pid: 1, prompt: "P") }
-        try await Task.sleep(nanoseconds: 100_000_000)
+        #expect(await waitUntil { prompter.promptCount == 1 }, "item A's prompt opened")
         _ = b.endItem(success: false, stderr: "")
         b.beginRunningItem("B")
         _ = await b.handleRequest(pid: 2, prompt: "P")
@@ -320,7 +320,7 @@ struct BrokerReviewTests {
         defer { b.wipe() }
         b.beginRunningItem("A")
         async let one = b.handleRequest(pid: 1, prompt: "P")
-        try await Task.sleep(nanoseconds: 50_000_000)
+        #expect(await waitUntil { prompter.promptCount == 1 }, "the first request opened the prompt")
         async let two = b.handleRequest(pid: 2, prompt: "P")
         let (r1, r2) = await (one, two)
         #expect(r1 == Array("SHARED-pw".utf8))
@@ -334,9 +334,9 @@ struct BrokerReviewTests {
         defer { b.wipe() }
         b.beginRunningItem("A")
         async let one = b.handleRequest(pid: 1, prompt: "P")
-        try await Task.sleep(nanoseconds: 50_000_000)
+        #expect(await waitUntil { prompter.promptCount == 1 }, "the first request opened the prompt")
         async let two = b.handleRequest(pid: 2, prompt: "P")
-        try await Task.sleep(nanoseconds: 50_000_000)
+        #expect(await waitUntil { b.promptWaiterCount == 1 }, "the second request waits for that prompt")
         _ = b.endItem(success: false, stderr: "")
         let (r1, r2) = await (one, two)
         #expect(r1 == nil && r2 == nil)
@@ -352,14 +352,14 @@ struct BrokerReviewTests {
         let sock = try #require(b.runDirectoryPath) + "/sock"
         let idle1 = try #require(rawConnect(socketPath: sock))
         let idle2 = try #require(rawConnect(socketPath: sock))
-        try await Task.sleep(nanoseconds: 300_000_000)   // both are admitted and wait for a request line
+        #expect(await waitUntil { b.openConnectionCount == 2 }, "both are admitted and wait for a request line")
         let start = Date()
         let third = brokerRaw(socketPath: sock, send: "\(PasswordBroker.wireMagic) \(activeToken(b)) 1\nPassword:\n")
         #expect(third == "NO\n")
         #expect(Date().timeIntervalSince(start) < 2, "refused immediately, not after the idle read timeout")
         #expect(prompter.asks.isEmpty)
         close(idle1); close(idle2)
-        try await Task.sleep(nanoseconds: 300_000_000)
+        #expect(await waitUntil { b.openConnectionCount == 0 }, "both slots are released")
         let again = try request(b)
         #expect(again == "OK\nFAKE-ok", "slots are free again, got \(String(describing: again)) refused=\(b.refusedCount)")
     }
