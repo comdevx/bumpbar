@@ -17,7 +17,7 @@ Every compile and test goes through the machine queue (`~/.claude/bin/heavy-lock
 | Real npm update end to end | `npm install -g ms@2.0.0`, then `BUMPBAR_E2E=1` + the test command, then `npm uninstall -g ms` |
 | Mockup fidelity (15 frames, 2 pt tolerance) | `scripts/fidelity.sh [out-dir]` (default `.build/fidelity`) |
 | Re-render the app icon after editing `Resources/icon/AppIcon.svg` | `scripts/make-icon.sh` (writes `AppIcon.icns`, committed) |
-| Release dmg + checksum in `dist/` (ad hoc signed, not notarized) | pick the version by semver (fix = patch, feature = minor), edit `Models.swift`, `scripts/make-dmg.sh`, then `gh release create v<version> dist/*` |
+| Release dmg + checksum in `dist/` (ad hoc signed, not notarized) | pick the version by semver (fix = patch, feature = minor), edit `Models.swift`, `scripts/make-dmg.sh`, then `gh release create v<version> dist/Bumpbar-<version>.dmg dist/Bumpbar-<version>.dmg.sha256` (not `dist/*`: old versions stay in `dist/`) |
 | Build, sign ad hoc, install `~/Applications/Bumpbar.app` | `scripts/build-app.sh` (re-execs through heavy-lock, quits the running app first) |
 
 Owner-present checks (need the real Mac password; never run them without the owner):

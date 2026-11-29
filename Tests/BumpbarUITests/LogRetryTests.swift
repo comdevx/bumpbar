@@ -111,6 +111,31 @@ struct LogRetryTests {
         #expect(m.logRetry == .hidden(previous: "Warning (timed out)"))
     }
 
+    // The window switches the instant Retry is pressed, before the runner emits anything.
+    @Test func retrySwitchesToUpdatingBeforeTheRunnerEmitsAnything() async throws {
+        let updater = StubUpdater(), logs = StubLogReader()
+        let m = await modelViewingWarning(updater: updater, logs: logs)
+        #expect(m.viewedLog?.outcome == .warning)
+
+        let entered = Gate(), release = Gate()
+        updater.script = { [telegram, newPath] _, _ in
+            entered.open()
+            await release.wait()   // holds before any runStarted / itemChanged event
+            return RunSummary(items: [ItemRunState(item: telegram, status: .done, logPath: newPath)], stopped: false)
+        }
+        let retry = Task { await m.retryViewedItem() }
+        await entered.wait()
+
+        // Assertions never throw, so the gate below is always opened and a regression fails instead of hanging.
+        #expect(m.viewedLog?.outcome == .running)
+        #expect(m.viewedLog?.result == "Updating…")
+        #expect(m.viewedLog?.title == "Telegram: updating")
+        #expect(m.logRetry == .running)
+
+        release.open()
+        await retry.value
+    }
+
     @Test func aFailedRetryKeepsRetryAndShowsTheNewFailure() async throws {
         let updater = StubUpdater(), logs = StubLogReader()
         let m = await modelViewingWarning(updater: updater, logs: logs)

@@ -33,5 +33,13 @@ frame 8 `.alert.dark`; images `docs/mockups/retry.png`, `docs/mockups/password-d
 - Blockers / open questions: none.
 
 ## Commits
+- 33ec77f Release 0.2.1: Retry follows the new attempt, dark password panel
 
 ## Completion Notes
+Closing audit (scoped, 2026-11-29): 10 serial mutants, 8 killed at first; M1 (deleting the instant switch to the
+"Updating…" placeholder in `retryViewedItem`) survived, so `retrySwitchesToUpdatingBeforeTheRunnerEmitsAnything` was
+added (red with the line deleted, 4 issues; green restored). M8 (the `readersDone` guard in the streaming timer) survives:
+the timer is cancelled right after readers finish, so the race cannot be hit reliably, and `LogStream` (killed mutant M7)
+already stops any late snapshot from overwriting the final log. Full `swift test` 138 UI + 202 core green.
+Released 0.2.1: https://github.com/comdevx/bumpbar/releases/tag/v0.2.1 (assets: only the 0.2.1 dmg + checksum; `dist/*`
+would also have uploaded the old 0.2.0 files, CLAUDE.md now names the files).
