@@ -25,10 +25,13 @@ public enum UpdateCommandBuilder {
     public static let sudoPath = "/usr/bin/sudo"
 
     /// argv for one item. Names and versions are re-validated here (defense in depth).
-    /// Notify-only items are refused unless `allowNotifyOnly` (used for "Copy command").
-    public static func command(for item: UpdateItem, allowNotifyOnly: Bool = false) throws -> UpdateCommand {
+    /// Notify-only items are refused unless `allowNotifyOnly` (used for "Copy command"); `allowMajor` lifts the refusal
+    /// for major npm/pnpm items only (a single-item run, D-013). macOS items never get a command.
+    public static func command(for item: UpdateItem, allowNotifyOnly: Bool = false, allowMajor: Bool = false) throws -> UpdateCommand {
         if item.source == .macOS { throw UpdateCommandError.noUpdateCommand }
-        if item.notifyOnly != nil && !allowNotifyOnly { throw UpdateCommandError.notifyOnly }
+        if item.notifyOnly != nil && !allowNotifyOnly && !(allowMajor && item.notifyOnly == .major) {
+            throw UpdateCommandError.notifyOnly
+        }
         let name = item.name
         switch item.source {
         case .homebrewFormula:

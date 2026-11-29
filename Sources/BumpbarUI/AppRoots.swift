@@ -5,9 +5,14 @@ import BumpbarCore
 /// Popover content of the `MenuBarExtra`: reads the model, forwards actions, opens the other windows.
 public struct PopoverRoot: View {
     let model: AppModel
+    /// The status item window the popover stays anchored under (tests pass a fake one).
+    let statusItemWindow: @MainActor () -> NSWindow?
     @Environment(\.openWindow) private var openWindow
 
-    public init(model: AppModel) { self.model = model }
+    public init(model: AppModel) { self.init(model: model, statusItemWindow: { StatusItemPopover.statusItemWindow() }) }
+    init(model: AppModel, statusItemWindow: @escaping @MainActor () -> NSWindow?) {
+        self.model = model; self.statusItemWindow = statusItemWindow
+    }
 
     public var body: some View {
         PopoverView(
@@ -16,7 +21,7 @@ public struct PopoverRoot: View {
                 openSettings: { [openWindow] in NSApp.activate(ignoringOtherApps: true); openWindow(id: WindowID.settings) },
                 openLog: { [openWindow] in NSApp.activate(ignoringOtherApps: true); openWindow(id: WindowID.log) }),
             maxListHeight: max(240, (NSScreen.main?.visibleFrame.height ?? 900) * 0.75 - 195))
-        .background(WindowFitter())
+        .background(WindowFitter(onShow: { [model] in model.popoverOpened() }, statusItemWindow: statusItemWindow))
     }
 }
 
@@ -35,7 +40,7 @@ public struct LogWindowRoot: View {
             LogView(content: content,
                     onCopyLog: { model.copyLog() }, onCopyCommand: { model.copyLogCommand() },
                     onReveal: { model.revealLog() }, onRetry: { Task { await model.retryViewedItem() } },
-                    retry: model.logRetry)
+                    retry: model.logRetry, copied: model.copiedLogButton)
                 .id(content.logPath ?? content.title)
                 .navigationTitle(content.title)
         } else {
@@ -97,6 +102,8 @@ public final class AppServices {
                                runStateStore: runStateStore, releaseFetcher: GitHubReleaseFetcher(),
                                loginItem: qaOpen == nil ? ServiceLoginItem() : QALoginItem())
         if qaOpen == nil { model.restoreAtLaunch() }
+        // QA and demo launches never start a real check by opening the popover.
+        model.autoCheckOnOpen = !qa && qaOpen == nil && ProcessInfo.processInfo.environment["BUMPBAR_DEMO_ITEMS"] == nil
         model.confirmQuitDuringRun = { Self.confirmQuit() }
         model.beforeTerminate = { [broker] in broker.wipe() }
         model.terminateApp = { NSApp.terminate(nil) }

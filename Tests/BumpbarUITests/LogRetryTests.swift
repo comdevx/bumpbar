@@ -35,7 +35,7 @@ private func waitFor(timeout: TimeInterval = 5, _ condition: @MainActor () -> Bo
 /// Checker that holds a check open until its gate opens.
 private final class GatedChecker: Checking, @unchecked Sendable {
     let gate = Gate()
-    func checkAll(_ targets: [CheckTarget]) async -> [SourceResult] { await gate.wait(); return [] }
+    func checkAll(_ targets: [CheckTarget], started: @Sendable (CheckTarget) async -> Void) async -> [SourceResult] { await gate.wait(); return [] }
 }
 
 /// Retry in the log window (task 13, frame 12): the window follows the new attempt, blocked/done states are explicit.

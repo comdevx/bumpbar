@@ -1,6 +1,6 @@
 import Foundation
 
-public let version = "0.2.1"
+public let version = "0.3.0"
 
 /// Fine-grained source of one update item.
 public enum UpdateSource: String, CaseIterable, Codable, Sendable {

@@ -75,7 +75,8 @@ public enum RowStatus: Equatable, Sendable { case queued, updating, done, failed
 
 public enum RowTrailing: Equatable, Sendable {
     case update
-    case copyCommand
+    /// Major npm/pnpm row (D-013): copy-command icon button and an Update button that runs only this item.
+    case copyAndUpdate
     case openSoftwareUpdate
     case status(RowStatus, canViewLog: Bool)
 }
@@ -91,8 +92,11 @@ public struct RowState: Identifiable, Equatable, Sendable {
     public var tags: [RowTag]
     public var trailing: RowTrailing
     public var logTail: String?
+    /// The copy-command icon shows the green "Copied" check (frame 15).
+    public var copied: Bool
     public init(id: String, name: String, sourcePrefix: String? = nil, from: String?, to: String, extra: String? = nil,
-                tags: [RowTag] = [], trailing: RowTrailing, logTail: String? = nil) {
+                tags: [RowTag] = [], trailing: RowTrailing, logTail: String? = nil, copied: Bool = false) {
+        self.copied = copied
         self.id = id; self.name = name; self.sourcePrefix = sourcePrefix; self.from = from; self.to = to
         self.extra = extra; self.tags = tags; self.trailing = trailing; self.logTail = logTail
     }

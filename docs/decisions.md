@@ -19,7 +19,7 @@
 - Why: owner accepted the recommendation; separate brew/mas processes would otherwise prompt per item.
 - Rejected: Keychain storage — keeps an admin password at rest; prompting per item — many prompts.
 
-## D-005: Notify only for major npm/pnpm bumps and macOS (2026-11-26)
+## D-005: Notify only for major npm/pnpm bumps and macOS (2026-11-26) — major part superseded by D-013
 - Decision: major = first version component increases; macOS always notify only; "Update all" runs only safe items.
 - Why: major bumps and OS updates can break things or need a restart.
 
@@ -60,3 +60,8 @@
 - Why: the app holds the user's sudo password during runs; a self-installing updater would turn a compromised release channel into silent password theft. A notice is small, adds no dependency and executes nothing downloaded.
 - Known cost: each manual update of the ad-hoc signed app needs "Open Anyway" again (new quarantined download, different ad-hoc signature).
 - Rejected: Sparkle with EdDSA-signed updates (key management, bundle changes; revisit if the app gets real users); no update notice at all.
+
+## D-013: Major npm/pnpm bumps can be updated one at a time (2026-11-29)
+- Decision: a major npm/pnpm row gets its own Update button (single-item run) next to a copy-command icon; "Update group" and "Update all" still never run major items. Major rows always sit in a collapsible "N major updates" row (collapsed by default, state remembered), whatever the list length. macOS stays notify only (D-005).
+- Why: owner wanted to update majors from the app instead of a terminal; keeping them out of bulk runs still prevents breaking several tools by accident.
+- Rejected: majors in "Update all" (bulk breaking changes); keeping majors notify only (owner request).

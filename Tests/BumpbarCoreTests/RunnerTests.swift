@@ -75,6 +75,28 @@ struct RunnerQueueTests {
         #expect(s?.items.count == 1)
     }
 
+    // D-013: a major item runs only when it is the single requested item
+    @Test func aSingleMajorItemRunsAlone() async {
+        let rig = Rig()
+        let stub = StubRunner { _ in ok("") }
+        let s = await rig.runner(stub).run(items: [makeItem(.npm, "@nestjs/cli", notify: .major, current: "9.1.8", latest: "12.0.15")])
+        #expect(stub.calls.map(\.line) == ["npm install -g @nestjs/cli@12.0.15"])
+        #expect(s?.items.map(\.status) == [.done])
+    }
+
+    @Test func majorsStayOutOfAnyMultiItemRunAndMacOSNeverRuns() async {
+        let rig = Rig()
+        let stub = StubRunner { _ in ok("") }
+        let s = await rig.runner(stub).run(items: [makeItem(.npm, "m1", notify: .major), makeItem(.pnpm, "m2", notify: .major)])
+        #expect(stub.calls.isEmpty && s?.items.isEmpty == true)
+        let mac = await rig.runner(stub).run(items: [makeItem(.macOS, "Tahoe", notify: .macOS)])
+        #expect(stub.calls.isEmpty && mac?.items.isEmpty == true)
+        // The same major item twice is still one item, so it runs once.
+        let dup = makeItem(.npm, "m1", notify: .major)
+        _ = await rig.runner(stub).run(items: [dup, dup])
+        #expect(stub.calls.map(\.line) == ["npm install -g m1@1.1.0"])
+    }
+
     // abuse row: command injection through a package name
     @Test func hostileNameFailsWithoutRunningAnything() async {
         let rig = Rig()

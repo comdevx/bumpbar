@@ -6,8 +6,9 @@ final class StubChecker: Checking, @unchecked Sendable {
     var results: [SourceResult]
     private(set) var requested: [[CheckTarget]] = []
     init(_ results: [SourceResult] = []) { self.results = results }
-    func checkAll(_ targets: [CheckTarget]) async -> [SourceResult] {
+    func checkAll(_ targets: [CheckTarget], started: @Sendable (CheckTarget) async -> Void) async -> [SourceResult] {
         requested.append(targets)
+        for t in targets { await started(t) }
         return results.filter { targets.contains($0.target) }
     }
 }
@@ -30,7 +31,7 @@ final class StubUpdater: Updating, @unchecked Sendable {
     func run(items: [UpdateItem]) async -> RunSummary? {
         ranItems.append(items)
         if let script { return await script(self, items) }
-        let states = RunPlanner.updateAll(items).map { ItemRunState(item: $0, status: .done) }
+        let states = RunPlanner.plan(items).map { ItemRunState(item: $0, status: .done) }
         return RunSummary(items: states, stopped: false)
     }
     func stopAfterCurrent() async { stopCalls += 1 }

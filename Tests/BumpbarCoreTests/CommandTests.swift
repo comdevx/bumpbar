@@ -32,6 +32,27 @@ struct UpdateCommandTests {
         #expect(copy.displayString == "npm install -g @nestjs/cli@12.0.15")
     }
 
+    @Test func allowMajorBuildsMajorNpmButNeverMacOS() throws {
+        let major = makeItem(.npm, "next", notify: .major, current: "13.1.2", latest: "16.4.6")
+        let c = try UpdateCommandBuilder.command(for: major, allowMajor: true)
+        #expect(c.displayString == "npm install -g next@16.4.6")
+        let mac = makeItem(.macOS, "Tahoe", notify: .macOS)
+        #expect(throws: UpdateCommandError.noUpdateCommand) { try UpdateCommandBuilder.command(for: mac, allowMajor: true) }
+        #expect(throws: UpdateCommandError.noUpdateCommand) { try UpdateCommandBuilder.command(for: mac, allowNotifyOnly: true, allowMajor: true) }
+        // A hostile major name is still refused.
+        #expect(throws: UpdateCommandError.self) { try UpdateCommandBuilder.command(for: makeItem(.npm, ";rm -rf ~", notify: .major), allowMajor: true) }
+    }
+
+    @Test func plannerRunsOnlyASingleMajor() {
+        let m1 = makeItem(.npm, "m1", notify: .major), m2 = makeItem(.pnpm, "m2", notify: .major)
+        let mac = makeItem(.macOS, "Tahoe", notify: .macOS), safe = makeItem(.npm, "ok")
+        #expect(RunPlanner.plan([m1]) == [m1])
+        #expect(RunPlanner.plan([m1, m2]).isEmpty)
+        #expect(RunPlanner.plan([m1, safe]) == [safe])
+        #expect(RunPlanner.plan([mac]).isEmpty)
+        #expect(RunPlanner.updateAll([m1]).isEmpty)
+    }
+
     @Test(arguments: [";rm -rf ~", "$(x)", "`id`", "a b", "", "-rf", "--cask", "x\n"])
     func hostileNamesRefused(name: String) {
         for source in [UpdateSource.homebrewFormula, .homebrewCask, .npm, .pnpm, .rustup, .uv] {

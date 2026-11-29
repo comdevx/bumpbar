@@ -12,6 +12,9 @@ public enum LogRetryState: Equatable, Sendable {
     case hidden(previous: String?)
 }
 
+/// The log window's text copy buttons (frame 15B).
+public enum LogCopyButton: Equatable, Sendable { case log, command }
+
 public struct LogView: View {
     public let content: LogContent
     public var onCopyLog: () -> Void = {}
@@ -19,6 +22,8 @@ public struct LogView: View {
     public var onReveal: () -> Void = {}
     public var onRetry: () -> Void = {}
     public var retry: LogRetryState = .available
+    /// The button that reads "Copied" right now.
+    public var copied: LogCopyButton?
     @State private var filter: String
     @State private var errorsOnly: Bool
     @Environment(\.colorScheme) private var scheme
@@ -26,8 +31,8 @@ public struct LogView: View {
 
     public init(content: LogContent, filter: String = "", errorsOnly: Bool = false,
                 onCopyLog: @escaping () -> Void = {}, onCopyCommand: @escaping () -> Void = {},
-                onReveal: @escaping () -> Void = {}, onRetry: @escaping () -> Void = {}, retry: LogRetryState = .available) {
-        self.content = content; self.retry = retry
+                onReveal: @escaping () -> Void = {}, onRetry: @escaping () -> Void = {}, retry: LogRetryState = .available, copied: LogCopyButton? = nil) {
+        self.content = content; self.retry = retry; self.copied = copied
         _filter = State(initialValue: filter); _errorsOnly = State(initialValue: errorsOnly)
         self.onCopyLog = onCopyLog; self.onCopyCommand = onCopyCommand; self.onReveal = onReveal; self.onRetry = onRetry
     }
@@ -162,8 +167,10 @@ public struct LogView: View {
 
     private var footer: some View {
         HStack(spacing: 8) {
-            PillButton(title: "Copy log", kind: .outlined, lineHeight: 15) { onCopyLog() }.measured("log-copy", fontSize: 12)
-            PillButton(title: "Copy command", kind: .outlined, lineHeight: 15) { onCopyCommand() }.measured("log-copy-cmd", fontSize: 12)
+            PillButton(title: copied == .log ? "Copied" : "Copy log", reserving: copied == .log ? "Copy log" : "Copied",
+                       ink: copied == .log ? t.logOk : nil, kind: .outlined, lineHeight: 15) { onCopyLog() }.measured("log-copy", fontSize: 12)
+            PillButton(title: copied == .command ? "Copied" : "Copy command", reserving: copied == .command ? "Copy command" : "Copied",
+                       ink: copied == .command ? t.logOk : nil, kind: .outlined, lineHeight: 15) { onCopyCommand() }.measured("log-copy-cmd", fontSize: 12)
             PillButton(title: "Show in Finder", kind: .outlined, lineHeight: 15) { onReveal() }.measured("log-reveal", fontSize: 12)
             Spacer(minLength: 0)
             switch retry {

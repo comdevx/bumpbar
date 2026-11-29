@@ -4,7 +4,8 @@ import BumpbarCore
 
 /// What `AppModel` needs from the core. The real types conform below; tests pass stubs.
 public protocol Checking: Sendable {
-    func checkAll(_ targets: [CheckTarget]) async -> [SourceResult]
+    /// Checks the targets one after another; `started` is awaited before each one begins.
+    func checkAll(_ targets: [CheckTarget], started: @Sendable (CheckTarget) async -> Void) async -> [SourceResult]
 }
 
 public protocol Updating: Sendable {

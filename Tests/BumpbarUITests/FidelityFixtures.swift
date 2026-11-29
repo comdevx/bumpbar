@@ -10,12 +10,13 @@ enum Fixtures {
         calendar.date(from: DateComponents(year: 2026, month: 11, day: 26, hour: h, minute: m))!
     }
 
-    static func model(results: [SourceResult], defaults: UserDefaults = isolatedDefaults(), checked: Bool = true) -> AppModel {
+    static func model(results: [SourceResult], defaults: UserDefaults = isolatedDefaults(), checked: Bool = true,
+                      version: String = "0.2.0", checkedAt: Date? = nil) -> AppModel {
         let m = AppModel(checker: StubChecker(), runner: StubUpdater(), system: StubSystem(), logReader: StubLogReader(),
                          defaults: defaults, now: { date(9, 30) }, calendar: calendar, currentMacOSVersion: "26.6.2")
-        m.setResults(results, checkedAt: checked ? date(9, 0) : nil)
+        m.setResults(results, checkedAt: checkedAt ?? (checked ? date(9, 0) : nil))
         // Mockup frames show "Bumpbar 0.2.0 · latest version": running 0.2.0, a lookup found release 0.2.0.
-        m.qaShowRelease(LatestRelease(version: "0.2.0", pageURL: URL(string: "https://github.com/comdevx/bumpbar/releases/tag/v0.2.0")!), running: "0.2.0")
+        m.qaShowRelease(LatestRelease(version: version, pageURL: URL(string: "https://github.com/comdevx/bumpbar/releases/tag/v\(version)")!), running: version)
         return m
     }
 
@@ -101,6 +102,38 @@ enum Fixtures {
                        target(.pnpm, [pnpmMajor]), target(.rustup, [rustStable, rustup]), target(.macOS, [macTahoe, mac27])]
         let m = model(results: results)
         for g in [UpdateGroup.homebrew, .appStore, .pnpm, .rustUv, .macOS] { m.toggleGroup(String(g.rawValue)) }
+        return m.popoverState
+    }
+
+    /// Frames 13 and 14: 12 updates (9 npm majors, 3 macOS), running 0.2.1.
+    static func majorsModel() -> AppModel {
+        var results = QAFixtures.majorsOnly
+        let mac = results.removeLast()
+        results.append(target(.macOS, mac.items.map { $0.id.hasSuffix("macOS27") ? item(.macOS, "macOS27", "26.6.2", "27.2.1", display: "macOS 27.2.1", notify: .macOS, restart: true) : $0 }))
+        return model(results: results, version: "0.2.1", checkedAt: date(9, 1))
+    }
+    static func majorCollapsed() -> PopoverState { majorsModel().popoverState }
+    static func majorExpanded() -> PopoverState {
+        let m = majorsModel()
+        m.toggleMajor(String(UpdateGroup.npm.rawValue))
+        return m.popoverState
+    }
+    /// Frame 15A: the npm major group with three rows, the copy icon of "npm" showing the green check.
+    static func copiedGroup() -> GroupState {
+        let m = majorsModel()
+        m.toggleMajor(String(UpdateGroup.npm.rawValue))
+        m.copyCommand(itemID: npmMajorID)
+        var g = m.popoverState.groups.first { $0.id == String(UpdateGroup.npm.rawValue) }!
+        var major = g.major!
+        major.rows = major.rows.filter { ["next", "npm", "npm-check-updates"].contains($0.name) }
+        g.major = major
+        return g
+    }
+    private static var npmMajorID: String { npmMajor.id }
+    /// Frame 14A (npm, 3 of 7) and 14B (macOS updates, 7 of 7 after 24 s).
+    static func checking(slow: Bool) -> PopoverState {
+        let m = majorsModel()
+        if slow { m.qaShowCheck(source: .macOS, index: 7, total: 7, elapsed: 24) } else { m.qaShowCheck(source: .npm, index: 3, total: 7, elapsed: 2) }
         return m.popoverState
     }
 

@@ -90,6 +90,12 @@ public enum StatusItemPopover {
         return false
     }
 
+    /// The window that hosts this app's status item button (an `NSStatusBarWindow` at runtime), or nil.
+    @MainActor
+    public static func statusItemWindow() -> NSWindow? {
+        NSApp.windows.first { findButton(in: $0.contentView) != nil }
+    }
+
     @MainActor private static func findButton(in view: NSView?) -> NSStatusBarButton? {
         guard let view else { return nil }
         if let b = view as? NSStatusBarButton { return b }

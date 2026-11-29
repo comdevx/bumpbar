@@ -86,4 +86,20 @@ struct FidelityTests {
         let (png, _) = try Fidelity.render(MenuBarBadgeDemo(), width: nil)
         try png.write(to: Fidelity.outputRoot.appendingPathComponent("menu-many/badges-live.png"))
     }
+    @Test func majorCollapsed() throws {
+        check("major-collapsed", try Fidelity.run(frame: "major-collapsed", view: PopoverView(state: Fixtures.majorCollapsed()), width: 360, dark: true, known: Self.known["major-collapsed"] ?? [:]))
+    }
+    @Test func majorExpanded() throws {
+        check("major-expanded", try Fidelity.run(frame: "major-expanded", view: PopoverView(state: Fixtures.majorExpanded()), width: 360, dark: true, known: Self.known["major-expanded"] ?? [:]))
+    }
+    @Test func checkingFast() throws {
+        check("checking-fast", try Fidelity.run(frame: "checking-fast", view: PopoverView(state: Fixtures.checking(slow: false)), width: 360, dark: true, known: Self.known["checking-fast"] ?? [:]))
+    }
+    @Test func checkingSlow() throws {
+        check("checking-slow", try Fidelity.run(frame: "checking-slow", view: PopoverView(state: Fixtures.checking(slow: true)), width: 360, dark: true, known: Self.known["checking-slow"] ?? [:]))
+    }
+    @Test func copiedRow() throws {
+        let view = GroupView(group: Fixtures.copiedGroup(), isLast: true, actions: .none, firstCollapsedID: nil, firstExpandedID: nil)
+        check("copied-row", try Fidelity.run(frame: "copied-row", view: view, width: 360, dark: true, known: Self.known["copied-row"] ?? [:]))
+    }
 }

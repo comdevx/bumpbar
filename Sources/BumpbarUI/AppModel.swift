@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import os
 import BumpbarCore
 
 public enum SourceToggle: String, CaseIterable, Sendable {
@@ -30,6 +31,9 @@ public enum SourceToggle: String, CaseIterable, Sendable {
         }
     }
 
+    /// Name in the check progress line ("Checking macOS updates… · 7 of 7").
+    var progressName: String { self == .macOS ? "macOS updates" : shortName }
+
     /// Name in the "Everything is up to date" list.
     var shortName: String {
         switch self {
@@ -41,6 +45,17 @@ public enum SourceToggle: String, CaseIterable, Sendable {
         case .uv: "uv"
         case .macOS: "macOS"
         }
+    }
+}
+
+/// Where a running check is: the source, its position among the enabled sources, and when it began.
+public struct CheckProgress: Equatable, Sendable {
+    public var name: String
+    public var index: Int
+    public var total: Int
+    public var startedAt: Date
+    public init(name: String, index: Int, total: Int, startedAt: Date) {
+        self.name = name; self.index = index; self.total = total; self.startedAt = startedAt
     }
 }
 
@@ -60,6 +75,13 @@ public final class AppModel {
     @ObservationIgnored private let logReader: any LogReading
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let now: @Sendable () -> Date
+    /// Waits for the copy feedback to end; tests replace it with a gate they open by hand.
+    @ObservationIgnored private let pause: @Sendable (TimeInterval) async -> Void
+    @ObservationIgnored private var copyTasks: [CopyTarget: Task<Void, Never>] = [:]
+    /// Frame 15: the item whose copy icon shows the green check, and the log button that reads "Copied".
+    public private(set) var copiedItemID: String?
+    public private(set) var copiedLogButton: LogCopyButton?
+    public static let copyFeedbackSeconds: TimeInterval = 1.5
     @ObservationIgnored private let calendar: Calendar
     @ObservationIgnored public let currentMacOSVersion: String
     @ObservationIgnored private let notifier: (any Notifying)?
@@ -76,6 +98,13 @@ public final class AppModel {
     @ObservationIgnored public var confirmQuitDuringRun: @MainActor () -> Bool = { true }
     @ObservationIgnored public var beforeTerminate: @MainActor () -> Void = {}
     @ObservationIgnored public var terminateApp: @MainActor () -> Void = {}
+    /// Fires about once a second while a check runs (refreshes the elapsed seconds); tests pass their own stream.
+    @ObservationIgnored private let ticker: @Sendable () -> AsyncStream<Void>
+    /// The check that opening a stale popover started (D-013 task 14); one at a time.
+    @ObservationIgnored private var autoCheckTask: Task<Void, Never>?
+    @ObservationIgnored private var checkTickTask: Task<Void, Never>?
+    /// Off for QA and demo launches: they must never start a real check.
+    @ObservationIgnored public var autoCheckOnOpen = true
     @ObservationIgnored private var scheduleTimer: Timer?
     @ObservationIgnored private var schedulingStarted = false
     @ObservationIgnored private var runTask: Task<Void, Never>?
@@ -89,6 +118,10 @@ public final class AppModel {
     public private(set) var results: [CheckTarget: SourceResult] = [:]
     public private(set) var lastChecked: Date?
     public private(set) var isChecking = false
+    /// The source being checked: its position among the enabled sources and when it began.
+    public private(set) var checkProgress: CheckProgress?
+    /// Counts ticker beats while checking; reading it in `popoverState` re-renders the elapsed seconds.
+    public private(set) var checkTicks = 0
     /// Next daily check (nil until scheduling starts).
     public private(set) var nextScheduledRun: Date?
     public private(set) var loginStatus: LoginItemStatus = .notRegistered
@@ -113,7 +146,10 @@ public final class AppModel {
     /// retry is Done. Cleared whenever another log is opened.
     public private(set) var previousAttempt: String?
     public private(set) var expandedMore: Set<UpdateGroup> = []
-    public private(set) var expandedMajor: Set<UpdateGroup> = []
+    /// Groups whose "N major updates" row is open (persisted, like `collapsedGroups`).
+    public private(set) var expandedMajor: Set<UpdateGroup> {
+        didSet { defaults.set(expandedMajor.map(\.rawValue).sorted(), forKey: Keys.expandedMajor) }
+    }
 
     // MARK: Settings (UserDefaults-backed)
     /// With a real login item this mirrors `SMAppService` (change it with `setOpenAtLogin`); without one it is a plain setting.
@@ -135,7 +171,7 @@ public final class AppModel {
     enum Keys {
         static let openAtLogin = "openAtLogin", notify = "notifyOnNew", hour = "dailyHour", minute = "dailyMinute"
         static let disabledSources = "disabledSources", collapsed = "collapsedGroups"
-        static let dismissedAppUpdate = "dismissedAppUpdateVersion"
+        static let dismissedAppUpdate = "dismissedAppUpdateVersion", expandedMajor = "expandedMajorGroups"
     }
 
     public init(
@@ -146,6 +182,8 @@ public final class AppModel {
         notifier: (any Notifying)? = nil, resultsStore: ResultsStore? = nil, runStateStore: RunStateStore? = nil,
         loginItem: (any LoginItemControlling)? = nil, wakeDelay: TimeInterval = 10, logPollInterval: TimeInterval = 1,
         releaseFetcher: (any ReleaseFetching)? = nil, appVersion: String = BumpbarCore.version,
+        ticker: @escaping @Sendable () -> AsyncStream<Void> = AppModel.everySecond,
+        pause: @escaping @Sendable (TimeInterval) async -> Void = { try? await Task.sleep(for: .seconds($0)) },
         currentMacOSVersion: String = {
             let v = ProcessInfo.processInfo.operatingSystemVersion
             return "\(v.majorVersion).\(v.minorVersion).\(v.patchVersion)"
@@ -155,7 +193,7 @@ public final class AppModel {
         self.defaults = defaults; self.now = now; self.calendar = calendar; self.currentMacOSVersion = currentMacOSVersion
         self.notifier = notifier; self.resultsStore = resultsStore; self.runStateStore = runStateStore
         self.loginItem = loginItem; self.wakeDelay = wakeDelay; self.logPollInterval = logPollInterval
-        self.releaseFetcher = releaseFetcher; self.appVersion = appVersion
+        self.releaseFetcher = releaseFetcher; self.appVersion = appVersion; self.ticker = ticker; self.pause = pause
         dismissedUpdateVersion = defaults.string(forKey: Keys.dismissedAppUpdate)
         openAtLogin = loginItem.map { $0.status == .enabled } ?? defaults.object(forKey: Keys.openAtLogin) as? Bool ?? false
         if let loginItem { loginStatus = loginItem.status }
@@ -163,6 +201,14 @@ public final class AppModel {
         dailyTime = DailyTime(hour: defaults.object(forKey: Keys.hour) as? Int ?? 9, minute: defaults.object(forKey: Keys.minute) as? Int ?? 0)
         disabledSources = Set((defaults.stringArray(forKey: Keys.disabledSources) ?? []).compactMap(SourceToggle.init(rawValue:)))
         collapsedGroups = Set((defaults.array(forKey: Keys.collapsed) as? [Int] ?? []).compactMap(UpdateGroup.init(rawValue:)))
+        expandedMajor = Set((defaults.array(forKey: Keys.expandedMajor) as? [Int] ?? []).compactMap(UpdateGroup.init(rawValue:)))
+    }
+
+    public static let everySecond: @Sendable () -> AsyncStream<Void> = {
+        AsyncStream { c in
+            let t = Task { while !Task.isCancelled { try? await Task.sleep(for: .seconds(1)); c.yield() } }
+            c.onTermination = { _ in t.cancel() }
+        }
     }
 
     // MARK: Derived data
@@ -221,7 +267,7 @@ public final class AppModel {
             return s
         }
         s.title = switch totalCount { case 0: "No updates"; case 1: "1 update available"; default: "\(totalCount) updates available" }
-        if isChecking { s.subtitle = "Checking…" }
+        if isChecking { s.subtitle = checkSubtitle() }
         if totalCount == 0 {
             s.mode = .empty
             s.emptySources = CheckTarget.allCases
@@ -234,6 +280,17 @@ public final class AppModel {
         s.footer = .updateAll(count: updateAllCount, note: footerNote)
         return s
     }
+
+    /// "Checking npm… · 3 of 7", plus " · 24 s" once one source has run longer than 10 s (frame 14).
+    private func checkSubtitle() -> String {
+        _ = checkTicks   // observed: the ticker re-renders the elapsed seconds
+        guard let p = checkProgress else { return "Checking…" }
+        var text = "Checking \(p.name)… · \(p.index) of \(p.total)"
+        let elapsed = now().timeIntervalSince(p.startedAt)
+        if elapsed > Self.slowSourceSeconds { text += " · \(Int(elapsed)) s" }
+        return text
+    }
+    public static let slowSourceSeconds = 10.0
 
     private func subtitleText() -> String {
         if let runNote, runFinished { return runNote }
@@ -276,12 +333,12 @@ public final class AppModel {
 
     private func row(_ item: UpdateItem) -> RowState {
         let trailing: RowTrailing = switch item.notifyOnly {
-        case .major: .copyCommand
+        case .major: .copyAndUpdate
         case .macOS: .openSoftwareUpdate
         case nil: .update
         }
         return RowState(id: item.id, name: item.displayName, from: version(item), to: item.latestVersion,
-                        tags: tags(for: item), trailing: trailing)
+                        tags: tags(for: item), trailing: trailing, copied: copiedItemID == item.id)
     }
 
     private func matches(_ item: UpdateItem) -> Bool {
@@ -307,33 +364,33 @@ public final class AppModel {
                 let truncated = many && runnable.count > Self.maxSafeVisible
                 state.link = .updateGroup(truncated && !(collapsedGroups.contains(g)) ? "Update group (\(runnable.count))" : "Update group")
             }
-            if !many {
-                state.rows = shown.map(row)
-            } else {
-                state.collapsed = filtering ? false : collapsedGroups.contains(g)
-                if state.collapsed == false {
-                    let inline = shown.filter { $0.notifyOnly != .major }
-                    let majors = shown.filter { $0.notifyOnly == .major }
+            // Collapsed groups (long lists only) show nothing below the header; short lists cannot collapse.
+            state.collapsed = many ? (filtering ? false : collapsedGroups.contains(g)) : nil
+            if state.collapsed != true {
+                // Majors never sit among the other rows: they live in one "N major updates" row at the top (D-013).
+                let inline = shown.filter { $0.notifyOnly != .major }
+                let majors = shown.filter { $0.notifyOnly == .major }
+                if !majors.isEmpty {
+                    let open = filtering || expandedMajor.contains(g)
+                    state.major = MajorState(count: majors.count, expanded: open, rows: open ? majors.map(row) : [])
+                }
+                if !many {
+                    state.rows = inline.map(row)
+                } else {
                     let limit = filtering || expandedMore.contains(g) ? inline.count : Self.maxSafeVisible
-                    let safe = inline.filter { $0.notifyOnly == nil }
                     var visible: [UpdateItem] = []
-                    var safeSeen = 0
                     var hidden: [UpdateItem] = []
+                    var safeSeen = 0
                     for item in inline {
                         if item.notifyOnly == nil {
                             if safeSeen < limit { visible.append(item) } else { hidden.append(item) }
                             safeSeen += 1
                         } else { visible.append(item) }
                     }
-                    _ = safe
                     state.rows = visible.map(row)
                     if !hidden.isEmpty {
                         let names = hidden.prefix(Self.sampleNames).map(\.displayName).joined(separator: ", ")
                         state.more = MoreState(count: hidden.count, sample: names + (hidden.count >= Self.sampleNames ? "…" : ""))
-                    }
-                    if !majors.isEmpty {
-                        let open = filtering || expandedMajor.contains(g)
-                        state.major = MajorState(count: majors.count, expanded: open, rows: open ? majors.map(row) : [])
                     }
                 }
             }
@@ -435,18 +492,65 @@ public final class AppModel {
         guard !isChecking, !isRunning else { return }
         guard await runner.beginCheck() else { return }
         isChecking = true
+        startCheckTicker()
         startReleaseLookup()
         let previous = results.isEmpty && lastChecked == nil ? nil : Array(results.values)
-        let fresh = await checker.checkAll(enabledTargets)
+        let targets = CheckTarget.allCases.filter { enabledTargets.contains($0) }
+        let fresh = await checker.checkAll(targets) { [weak self] target in await self?.checkStarted(target, of: targets) }
         for r in fresh { results[r.target] = r }
+        // A failed source still counts as a finished check: the 1 h window of `popoverOpened` restarts either way.
         lastChecked = now()
         runNote = nil
         isChecking = false
+        checkProgress = nil
+        checkTickTask?.cancel(); checkTickTask = nil
         await runner.endCheck()
         persistResults()
         notifyNewItems(previous: previous, fresh: fresh)
         if schedulingStarted { armTimer() }
     }
+
+    private func checkStarted(_ target: CheckTarget, of targets: [CheckTarget]) {
+        guard isChecking, let i = targets.firstIndex(of: target) else { return }
+        let name = SourceToggle.allCases.first { $0.target == target }?.progressName ?? target.rawValue
+        checkProgress = CheckProgress(name: name, index: i + 1, total: targets.count, startedAt: now())
+    }
+
+    private func startCheckTicker() {
+        checkTickTask?.cancel()
+        let stream = ticker()
+        checkTickTask = Task { @MainActor [weak self] in
+            for await _ in stream {
+                guard let self, self.isChecking else { return }
+                self.checkTicks += 1
+            }
+        }
+    }
+
+    // MARK: Stale results when the popover opens
+
+    /// True when the last check is older than an hour, was never made, or lies in the future (the clock moved back).
+    public var resultsAreStale: Bool {
+        guard let last = lastChecked else { return true }
+        let age = now().timeIntervalSince(last)
+        return age < 0 || age > Self.staleAfter
+    }
+    public static let staleAfter: TimeInterval = 3600
+
+    /// The popover window was shown (every open, not only the first). Starts one check when the results are stale.
+    /// Never during an update run or a check; many rapid opens start exactly one; closing the popover does not cancel it.
+    public func popoverOpened() {
+        // Visible with `log stream --predicate 'subsystem == "com.local.bumpbar"' --level debug` (QA of the open signal).
+        Logger(subsystem: "com.local.bumpbar", category: "popover").debug("popover opened; stale=\(self.resultsAreStale) auto=\(self.autoCheckOnOpen)")
+        guard autoCheckOnOpen, autoCheckTask == nil, !isChecking, !isRunning, resultsAreStale else { return }
+        autoCheckTask = Task { @MainActor [weak self] in
+            await self?.checkNow()
+            self?.autoCheckTask = nil
+        }
+    }
+
+    /// Waits for the check started by `popoverOpened` (tests).
+    func waitForAutoCheck() async { await autoCheckTask?.value }
 
     private func persistResults() {
         resultsStore?.save(StoredResults(checkedAt: lastChecked, results: CheckTarget.allCases.compactMap { results[$0] }))
@@ -568,8 +672,13 @@ public final class AppModel {
     public func item(id: String) -> UpdateItem? { allItems.first { $0.id == id } ?? runItems.first { $0.item.id == id }?.item }
 
     public func update(itemID: String) async {
-        guard let item = item(id: itemID), item.notifyOnly == nil else { return }
+        guard let item = item(id: itemID), Self.canRunAlone(item) else { return }
         await start([item])
+    }
+
+    /// Items with their own Update button: safe ones and major npm/pnpm ones (D-013). macOS items never run.
+    static func canRunAlone(_ item: UpdateItem) -> Bool {
+        item.source != .macOS && (item.notifyOnly == nil || item.notifyOnly == .major)
     }
 
     public func updateGroup(_ id: String) async {
@@ -582,7 +691,7 @@ public final class AppModel {
     private func start(_ items: [UpdateItem]) async {
         guard !items.isEmpty, !isRunning, !isChecking else { return }
         isRunning = true; runFinished = false; stopRequested = false; runNote = nil
-        runItems = RunPlanner.updateAll(items).map { ItemRunState(item: $0) }
+        runItems = RunPlanner.plan(items).map { ItemRunState(item: $0) }
         logTails = [:]
         let stream = await runner.events()
         let consumer = Task { @MainActor [weak self] in
@@ -691,14 +800,43 @@ public final class AppModel {
         }
     }
 
-    public func copyLog() { if let v = viewedLog { system.copyToPasteboard(v.fullText) } }
-    public func copyLogCommand() { if let v = viewedLog { system.copyToPasteboard(v.command) } }
+    public func copyLog() {
+        guard let v = viewedLog else { return }
+        system.copyToPasteboard(v.fullText)
+        showCopied(.log)
+    }
+    public func copyLogCommand() {
+        guard let v = viewedLog else { return }
+        system.copyToPasteboard(v.command)
+        showCopied(.logCommand)
+    }
+    private enum CopyTarget: Hashable { case item, log, logCommand }
+    /// Shows the "Copied" feedback for 1.5 s; a second copy of the same target restarts the time, another target replaces it.
+    private func showCopied(_ target: CopyTarget, itemID: String? = nil) {
+        switch target {
+        case .item: copiedItemID = itemID
+        case .log: copiedLogButton = .log
+        case .logCommand: copiedLogButton = .command
+        }
+        copyTasks[target]?.cancel()
+        let seconds = Self.copyFeedbackSeconds
+        copyTasks[target] = Task { @MainActor [weak self, pause] in
+            await pause(seconds)
+            guard !Task.isCancelled, let self else { return }
+            switch target {
+            case .item: if self.copiedItemID == itemID { self.copiedItemID = nil }
+            case .log: if self.copiedLogButton == .log { self.copiedLogButton = nil }
+            case .logCommand: if self.copiedLogButton == .command { self.copiedLogButton = nil }
+            }
+            self.copyTasks[target] = nil
+        }
+    }
     public func revealLog() { if let p = viewedLog?.logPath { system.revealInFinder(p) } }
     /// Retry in the log window: the window switches to the new attempt at once (running, no output yet) and follows it
     /// until it ends. Does nothing while a run or check is in progress (the footer shows that: `logRetry == .blocked`).
     public func retryViewedItem() async {
         guard let before = viewedLog, let id = before.itemID, logRetry == .available,
-              let item = item(id: id), item.notifyOnly == nil else { return }
+              let item = item(id: id), Self.canRunAlone(item) else { return }
         previousAttempt = before.shortResult
         followRetriedItem = true
         viewedLog = before.startingRetry(at: now())
@@ -713,6 +851,7 @@ public final class AppModel {
     public func copyCommand(itemID: String) {
         guard let item = item(id: itemID), let cmd = try? UpdateCommandBuilder.command(for: item, allowNotifyOnly: true) else { return }
         system.copyToPasteboard(cmd.displayString)
+        showCopied(.item, itemID: itemID)
     }
     public func openAppStore() { system.openAppStore() }
     public func openSoftwareUpdate() { system.openSoftwareUpdate() }
@@ -765,6 +904,13 @@ extension AppModel {
     func qaShowRelease(_ release: LatestRelease, running: String) {
         appVersion = running; dismissedUpdateVersion = nil; latestRelease = release
     }
+    /// QA only: shows a check in progress (frame 14) without checking anything; the ticker keeps the seconds moving.
+    func qaShowCheck(source: SourceToggle, index: Int, total: Int, elapsed: TimeInterval) {
+        isChecking = true
+        checkProgress = CheckProgress(name: source.progressName, index: index, total: total, startedAt: now().addingTimeInterval(-elapsed))
+        startCheckTicker()
+    }
+    func qaStopCheck() { isChecking = false; checkProgress = nil; checkTickTask?.cancel(); checkTickTask = nil }
     func qaSetRunNote(_ note: String?) { runNote = note }
     func qaSetViewedLog(_ content: LogContent?, previous: String? = nil) { viewedLog = content; previousAttempt = previous }
 }

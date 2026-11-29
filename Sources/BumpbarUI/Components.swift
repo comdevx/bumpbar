@@ -23,6 +23,10 @@ struct Separator: View {
 struct PillButton: View {
     enum Kind { case normal, ghost, bare, outlined }
     let title: String
+    /// Another label this button shows at times: the button is as wide as the wider of the two, so it never resizes.
+    var reserving: String?
+    /// Label colour override (the green "Copied").
+    var ink: Color?
     var kind: Kind = .normal
     var enabled = true
     /// CSS line height of the label; windows use `line-height: normal` (15 for 12 px), popovers 1.3.
@@ -33,16 +37,22 @@ struct PillButton: View {
     var body: some View {
         let t = Theme(scheme: scheme)
         Button(action: action) {
-            Text(title)
-                .font(.ui(12, .medium))
-                .foregroundStyle(kind == .ghost ? t.fg2 : t.fg)
-                .line(lineHeight)
-                .fixedSize()
-                .padding(.horizontal, kind == .ghost ? 6 : 10)
-                .padding(.vertical, 3)
-                .background(kind == .normal ? t.btnBg : (kind == .outlined ? t.fieldBg : .clear), in: RoundedRectangle(cornerRadius: 6))
-                .overlay { if kind == .outlined { RoundedRectangle(cornerRadius: 6).stroke(t.fieldRing, lineWidth: 0.5) } }
-                .shadow(color: kind == .outlined ? .black.opacity(0.06) : .clear, radius: 0.5, y: 1)
+            ZStack {
+                if let reserving {
+                    Text(reserving).font(.ui(12, .medium)).line(lineHeight).fixedSize().hidden().accessibilityHidden(true)
+                }
+                Text(title)
+                    .font(.ui(12, .medium))
+                    .foregroundStyle(ink ?? (kind == .ghost ? t.fg2 : t.fg))
+                    .line(lineHeight)
+                    .fixedSize()
+            }
+            .fixedSize()
+            .padding(.horizontal, kind == .ghost ? 6 : 10)
+            .padding(.vertical, 3)
+            .background(kind == .normal ? t.btnBg : (kind == .outlined ? t.fieldBg : .clear), in: RoundedRectangle(cornerRadius: 6))
+            .overlay { if kind == .outlined { RoundedRectangle(cornerRadius: 6).stroke(t.fieldRing, lineWidth: 0.5) } }
+            .shadow(color: kind == .outlined ? .black.opacity(0.06) : .clear, radius: 0.5, y: 1)
         }
         .buttonStyle(.plain)
         .disabled(!enabled)

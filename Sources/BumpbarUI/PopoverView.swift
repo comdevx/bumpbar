@@ -265,9 +265,9 @@ struct GroupView: View {
         VStack(spacing: 0) {
             VStack(spacing: 0) {
                 groupHeader
+                if let major = group.major { majorRow(major) }
                 ForEach(group.rows) { RowView(row: $0, actions: actions) }
                 if let more = group.more { moreRow(more) }
-                if let major = group.major { majorRow(major) }
             }
             .padding(.top, 4)
             .padding(.bottom, group.collapsed == true ? 4 : 6)
@@ -327,8 +327,8 @@ struct GroupView: View {
         HStack(spacing: 6) {
             Image(systemName: "chevron.right").font(.system(size: 8, weight: .bold)).frame(width: 10, height: 10)
                 .rotationEffect(.degrees(m.expanded ? 90 : 0))
-            Text("\(m.count) major updates").lineLimit(1).fixedSize()
-            Text("· notify only").lineLimit(1)
+            Text(m.count == 1 ? "1 major update" : "\(m.count) major updates").lineLimit(1).fixedSize()
+            Text("· update one at a time").lineLimit(1)
             Spacer(minLength: 0)
         }
         .font(.ui(12)).frame(height: Metric.lh(12))
@@ -372,7 +372,7 @@ struct RowView: View {
             .frame(minHeight: 36)
             .measured("row")
             .modifier(IfKey(on: row.tags.contains(.password), keys: ["row-password"]))
-            .modifier(IfKey(on: row.trailing == .copyCommand, keys: ["row-major"]))
+            .modifier(IfKey(on: row.trailing == .copyAndUpdate, keys: ["row-major"]))
             .modifier(IfKey(on: row.id.hasPrefix("macOS:"), keys: ["row-macos"]))
             .modifier(IfKey(on: row.trailing == .status(.skipped, canViewLog: false), keys: ["row-skipped"]))
             if let tail = row.logTail {
@@ -420,8 +420,18 @@ struct RowView: View {
         switch row.trailing {
         case .update:
             PillButton(title: "Update") { actions.updateItem(row.id) }.measured("row-update", fontSize: 12)
-        case .copyCommand:
-            PillButton(title: "Copy command", kind: .ghost) { actions.copyCommand(row.id) }.measured("row-copy", fontSize: 12)
+        case .copyAndUpdate:
+            Button { actions.copyCommand(row.id) } label: {
+                Image(systemName: row.copied ? "checkmark.circle" : "doc.on.doc").font(.system(size: 12, weight: .regular))
+                    .foregroundStyle(row.copied ? theme.green : theme.fg2)
+                    .frame(width: 24, height: 22).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(row.copied ? "Copied" : "Copy command")
+            .accessibilityLabel(row.copied ? "Copied" : "Copy command")
+            .measured("row-copy")
+            .modifier(IfKey(on: row.copied, keys: ["row-copied"]))
+            PillButton(title: "Update") { actions.updateItem(row.id) }.measured("row-major-update", fontSize: 12)
         case .openSoftwareUpdate:
             PillButton(title: "Open Software Update", kind: .ghost) { actions.openSoftwareUpdate() }.measured("row-open-su", fontSize: 12)
         case .status(let s, let canLog):

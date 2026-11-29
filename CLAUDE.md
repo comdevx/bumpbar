@@ -15,7 +15,7 @@ Every compile and test goes through the machine queue (`~/.claude/bin/heavy-lock
 | Real read-only check commands through the parsers | `BUMPBAR_INTEGRATION=1` + the test command |
 | Real sudo, cancel and wrong-password paths only (no password needed) | `BUMPBAR_SUDO_INTEGRATION=1` + `swift test --filter Sudo` |
 | Real npm update end to end | `npm install -g ms@2.0.0`, then `BUMPBAR_E2E=1` + the test command, then `npm uninstall -g ms` |
-| Mockup fidelity (15 frames, 2 pt tolerance) | `scripts/fidelity.sh [out-dir]` (default `.build/fidelity`) |
+| Mockup fidelity (20 frames, 2 pt tolerance) | `scripts/fidelity.sh [out-dir]` (default `.build/fidelity`) |
 | Re-render the app icon after editing `Resources/icon/AppIcon.svg` | `scripts/make-icon.sh` (writes `AppIcon.icns`, committed) |
 | Release dmg + checksum in `dist/` (ad hoc signed, not notarized) | pick the version by semver (fix = patch, feature = minor), edit `Models.swift`, `scripts/make-dmg.sh`, then `gh release create v<version> dist/Bumpbar-<version>.dmg dist/Bumpbar-<version>.dmg.sha256` (not `dist/*`: old versions stay in `dist/`) |
 | Build, sign ad hoc, install `~/Applications/Bumpbar.app` | `scripts/build-app.sh` (re-execs through heavy-lock, quits the running app first) |
@@ -28,7 +28,7 @@ Owner-present checks (need the real Mac password; never run them without the own
 
 `Bumpbar --qa-open <settings|settings-hint|log|log-long|log-switch|log-retry|password-preview|password-wrong|popover-state=NAME[>NAME2]>`
 opens that window or popover state with fixture content (NAME: list, long, many, updating, finished, empty,
-filter, more, selfupdate; the second state replaces the first after 12 s; `log-retry` steps through frame 12
+filter, more, selfupdate, major, major-open, checking, checking-slow; the second state replaces the first after 12 s; `log-retry` steps through frame 12
 every 6 s: old attempt, running, done with "Previous attempt", blocked; the password panels follow the system
 appearance, check them in light and dark). Read the real frames with System Events
 (`{name, position, size} of every window`); never touches sudo or real data. Quit the running app first.
@@ -51,7 +51,15 @@ when `gh` is missing or the lookup fails).
   runners or harmless commands.
 - Homebrew: never `--greedy` (D-007), drop stale casks (app or pkg receipt gone), query cask info
   one token per call (one untrusted-tap cask breaks a multi-token call).
-- Major npm/pnpm bumps and every macOS item are notify only; "Update all" never runs them (D-005).
+- Major npm/pnpm bumps (D-013, supersedes the major part of D-005) are updated one at a time from their own row:
+  `RunPlanner.plan` lets a major item run only as the single item of a run; "Update group" / "Update all" never run
+  majors. Every macOS item is notify only and never runs (D-005). Majors always sit in the collapsed
+  "N major updates" row at the top of their group (open state persisted in `expandedMajorGroups`).
+- Opening the popover with results older than 1 h (or never, or dated in the future) starts one check
+  (`AppModel.popoverOpened`, fed by `WindowFitter.onShow` = the window becoming key, which fires on every open; the
+  SwiftUI `onAppear` does not). QA and demo launches switch it off (`autoCheckOnOpen`). Debug line:
+  `log stream --level debug --predicate 'subsystem == "com.local.bumpbar"'`. The subtitle shows
+  "Checking <source>… · i of n" (+ " · N s" after 10 s on one source).
 - Commands are argv arrays, never a shell; package names pass `NameValidator` first.
 - Password (D-004): kept only in the broker's single mlocked buffer for one run, zeroed in place,
   never logged or persisted. `SUDO_ASKPASS` is a per-run symlink in a 0700 dir; do NOT add env vars

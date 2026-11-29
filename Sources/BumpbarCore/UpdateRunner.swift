@@ -32,7 +32,7 @@ public actor UpdateRunner {
         verifyTimeout: TimeInterval = 60,
         passwordTimeoutWait: TimeInterval = 60,
         outputInterval: TimeInterval = 1,
-        commandBuilder: @escaping @Sendable (UpdateItem) throws -> UpdateCommand = { try UpdateCommandBuilder.command(for: $0) }
+        commandBuilder: @escaping @Sendable (UpdateItem) throws -> UpdateCommand = { try UpdateCommandBuilder.command(for: $0, allowMajor: true) }
     ) {
         self.runner = runner
         self.broker = broker
@@ -85,7 +85,7 @@ public actor UpdateRunner {
     // MARK: Run
 
     /// Runs the items (safe first, password items last). Returns nil, without doing anything, when a run
-    /// or a check is already active. Duplicates and notify-only items in `items` are ignored.
+    /// or a check is already active. Duplicates are ignored; notify-only items are ignored too, except one major item requested alone (D-013).
     public func run(items requested: [UpdateItem]) async -> RunSummary? {
         guard job == .idle else { return nil }
         job = .updating
@@ -94,7 +94,7 @@ public actor UpdateRunner {
 
         var seen = Set<String>()
         let unique = requested.filter { seen.insert($0.id).inserted }
-        let ordered = RunPlanner.updateAll(unique)
+        let ordered = RunPlanner.plan(unique)
         current = ordered.map { ItemRunState(item: $0) }
         let runStart = Date()
         let runID = UUID().uuidString

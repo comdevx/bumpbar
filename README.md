@@ -50,7 +50,7 @@ scripts/make-dmg.sh         # or: build dist/Bumpbar-<version>.dmg + .sha256
 ## Using it
 
 - The icon shows the number of updates. Click it for the list.
-- "Update all" runs every safe item. Major npm/pnpm versions and macOS updates are notify only.
+- "Update all" runs every safe item. Major npm/pnpm versions sit in a collapsed "major updates" row and are updated one at a time with their own Update button (or copy the command); macOS updates are notify only.
 - Items marked "password" need your Mac password. Bumpbar asks once per run and forgets it when
   the run ends.
 - "View log" on a failed item opens its log.

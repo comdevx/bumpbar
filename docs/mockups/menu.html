@@ -19,6 +19,9 @@
     frame: #f-version-a .win       option A: version line at the bottom of Settings (task 10)
     frame: #f-version-b .popwrap   option B: version as the first line of the gear menu (task 10)
     frame: #f-version-c .pop       option C: version always shown where the new-version banner sits (task 10)
+    frame: #f-major .pop           major updates: collapsible row, Update one at a time (task 14, approved)
+    frame: #f-checking .pop        check progress in the subtitle (task 14, approved)
+    frame: #f-copied               copy feedback: icon check / "Copied" for 1.5 s (task 14, proposal)
     frame: #f-retry .win           Retry from the log window: before, running, done, blocked (task 13, proposal)
   Task 10 (owner chose 11C on 2026-11-27): every popover frame shows the version line under the header;
   frame 10 shows the blue notice in its place.
@@ -266,6 +269,13 @@
   .more { display: flex; align-items: center; gap: 6px; padding: 6px 12px 6px 14px; font-size: 12px; color: var(--accent); }
   .more .sub { color: var(--fg2); }
   .more.major { color: var(--fg2); }
+  /* frame 13: major updates, one at a time (task 14) */
+  .more.major { cursor: default; }
+  .copy-btn { width: 24px; height: 22px; border-radius: 5px; border: 0; background: transparent; display: grid; place-items: center; color: var(--fg2); flex: none; }
+  .copy-btn svg { width: 13px; height: 13px; }
+  /* frame 15: copy feedback (task 14) */
+  .copy-btn.done { color: var(--green); }
+  .lfoot .btn.copied { color: #248a3d; }
   /* ---------- newer Bumpbar release (task 10) ---------- */
   .upd { display: flex; align-items: center; gap: 8px; margin: 0 12px 10px 14px; padding: 7px 6px 7px 10px; border-radius: 8px; background: rgba(10, 132, 255, 0.10); }
   .upd > svg { width: 18px; height: 18px; color: var(--accent); flex: none; }
@@ -305,12 +315,13 @@
     <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m10.4 10.4 3.4 3.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
     <symbol id="i-up" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 11.4v-6M5.4 7.6 8 5l2.6 2.6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-close" viewBox="0 0 16 16"><path d="m3 3 10 10M13 3 3 13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 16 16"><rect x="5.2" y="5.2" width="8.4" height="8.4" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10.8 3.6V3.4a1.2 1.2 0 0 0-1.2-1.2H3.4a1.2 1.2 0 0 0-1.2 1.2v6.2a1.2 1.2 0 0 0 1.2 1.2h.2" fill="none" stroke="currentColor" stroke-width="1.4"/></symbol>
     <symbol id="i-spin" viewBox="0 0 16 16"><path d="M8 1.8a6.2 6.2 0 1 0 6.2 6.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
   </defs>
 </svg>
 
 <h1>Bumpbar: mockup</h1>
-<p class="note">macOS menu bar app (SwiftUI). The number next to the icon is the count of available updates. Checks once a day; you can also check manually. Major-version items and macOS updates have no Update button: they offer “Copy command” or “Open Software Update” instead. “Update all” runs only the safe items. Data comes from this Mac after brew upgrade; the npm list is cut to 5 examples, and the failure in 3 and 6, the ZeroTier row and the App Store items are illustrations (mas is not installed yet).</p>
+<p class="note">macOS menu bar app (SwiftUI). The number next to the icon is the count of available updates. Checks once a day; you can also check manually. Major-version npm/pnpm items sit in a collapsed “N major updates” row (frame 13) and are updated one at a time; macOS updates have no Update button, they offer “Open Software Update”. “Update all” runs only the safe items. Data comes from this Mac after brew upgrade; the npm list is cut to 5 examples, and the failure in 3 and 6, the ZeroTier row and the App Store items are illustrations (mas is not installed yet).</p>
 
 <div class="gallery">
 
@@ -374,6 +385,7 @@
             <span class="gspacer"></span>
             <button class="link-btn">Update group</button>
           </div>
+          <div class="more major" data-m="major-row"><svg class="chev"><use href="#i-chev"/></svg>2 major updates <span class="sub">· update one at a time</span></div>
           <div class="row">
             <div class="rtext"><div class="rname">@playwright/mcp</div><div class="rver">0.0.64 → <span class="to">0.0.86</span></div></div>
             <button class="btn">Update</button>
@@ -386,17 +398,6 @@
             <div class="rtext"><div class="rname">playwright</div><div class="rver">1.58.2 → <span class="to">1.65.1</span></div></div>
             <button class="btn">Update</button>
           </div>
-          <div class="row" data-m="row-major">
-            <div class="rtext">
-              <div class="rname">npm <span class="tag" data-m="tag-major">major</span></div>
-              <div class="rver">11.20.0 → <span class="to">12.2.3</span></div>
-            </div>
-            <button class="btn ghost" data-m="row-copy">Copy command</button>
-          </div>
-          <div class="row">
-            <div class="rtext"><div class="rname">@nestjs/cli <span class="tag">major</span></div><div class="rver">9.1.8 → <span class="to">12.0.15</span></div></div>
-            <button class="btn ghost">Copy command</button>
-          </div>
         </div>
 
         <div class="group">
@@ -404,10 +405,7 @@
             <span class="gname">pnpm global</span><span class="gcount">1</span>
             <span class="gspacer"></span>
           </div>
-          <div class="row">
-            <div class="rtext"><div class="rname">pnpm <span class="tag">major</span></div><div class="rver">9.11.0 → <span class="to">12.23.0</span></div></div>
-            <button class="btn ghost">Copy command</button>
-          </div>
+          <div class="more major"><svg class="chev"><use href="#i-chev"/></svg>1 major update <span class="sub">· update one at a time</span></div>
         </div>
 
         <div class="group">
@@ -572,7 +570,7 @@ npm error path /opt/homebrew/lib/node_modules/playwright</div>
   <!-- ============ 9. many updates ============ -->
   <section class="state" id="f-many">
     <h2>9. Many updates (37)</h2>
-    <p>Real counts from this Mac (npm has 22 outdated globals). With more than 15 items a filter box appears. Groups collapse and remember their state; a group shows at most 5 safe items, then "Show N more". Major items sit in their own collapsed row at the end of the group. Header and footer stay put while the list scrolls (max ~75% of the screen height).</p>
+    <p>Real counts from this Mac (npm has 22 outdated globals). With more than 15 items a filter box appears. Groups collapse and remember their state; a group shows at most 5 safe items, then "Show N more". Major items sit in their own collapsed row at the top of the group (task 14). Header and footer stay put while the list scrolls (max ~75% of the screen height).</p>
     <div class="pop" data-m="pop">
       <div class="hdr">
         <div class="hdr-text">
@@ -593,13 +591,13 @@ npm error path /opt/homebrew/lib/node_modules/playwright</div>
         </div>
         <div class="group" data-m="group-expanded">
           <div class="ghdr"><svg class="chev open"><use href="#i-chev"/></svg><span class="gname">npm global</span><span class="gcount">22</span><span class="gspacer"></span><button class="link-btn">Update group (12)</button></div>
+          <div class="more major" data-m="major-row"><svg class="chev"><use href="#i-chev"/></svg>10 major updates <span class="sub">· update one at a time</span></div>
           <div class="row"><div class="rtext"><div class="rname">@github/copilot</div><div class="rver">1.0.70 → <span class="to">1.0.116</span></div></div><button class="btn">Update</button></div>
           <div class="row"><div class="rtext"><div class="rname">@google/gemini-cli</div><div class="rver">0.34.0 → <span class="to">0.71.1</span></div></div><button class="btn">Update</button></div>
           <div class="row"><div class="rtext"><div class="rname">@playwright/mcp</div><div class="rver">0.0.64 → <span class="to">0.0.86</span></div></div><button class="btn">Update</button></div>
           <div class="row"><div class="rtext"><div class="rname">firebase-tools</div><div class="rver">15.13.0 → <span class="to">15.37.0</span></div></div><button class="btn">Update</button></div>
           <div class="row"><div class="rtext"><div class="rname">playwright</div><div class="rver">1.58.2 → <span class="to">1.65.1</span></div></div><button class="btn">Update</button></div>
           <div class="more" data-m="show-more">Show 7 more <span class="sub">· depcheck, nodemon, serve, yarn…</span></div>
-          <div class="more major" data-m="major-row"><svg class="chev"><use href="#i-chev"/></svg>10 major updates <span class="sub">· notify only</span></div>
         </div>
         <div class="group collapsed">
           <div class="ghdr"><svg class="chev"><use href="#i-chev"/></svg><span class="gname">pnpm global</span><span class="gcount">1</span><span class="gspacer"></span></div>
@@ -1031,6 +1029,167 @@ npm error A complete log of this run can be found in: ~/.npm/_logs/2026-11-26T02
         <span class="fspacer"></span>
         <span class="lnote" data-m="log-note">Another run is in progress.</span>
         <button class="primary" disabled data-m="log-retry">Retry</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 13. major updates, one at a time ============ -->
+  <section class="state" id="f-major">
+    <h2>13. Major updates: collapsible, one at a time</h2>
+    <p>Real state of this Mac (12 items, dark). Major npm/pnpm bumps always sit in their own collapsible row at the top of the group, collapsed by default, and the open/closed state is remembered. Each major row gets an Update button that runs only that item; the copy icon copies the command as before. "Update group" and "Update all" still never run major items, so they count 0 here (replaces the notify-only part of D-005).</p>
+    <p style="margin-top:14px">13A. Collapsed (default):</p>
+    <div class="pop dark" data-m="mj-collapsed">
+      <div class="hdr">
+        <div class="hdr-text">
+          <div class="hdr-title" data-m="title">12 updates available</div>
+          <div class="hdr-sub" data-m="sub">Last checked today 09:01 · next tomorrow 09:00</div>
+        </div>
+        <button class="icon-btn" data-m="refresh"><svg><use href="#i-refresh"/></svg></button>
+        <button class="icon-btn"><svg><use href="#i-gear"/></svg></button>
+      </div>
+      <div class="vline" data-m="vline"><svg data-m="vline-icon"><use href="#i-check"/></svg><span data-m="vline-text">Bumpbar 0.2.1 · latest version</span></div>
+      <div class="list" data-m="list">
+        <div class="group">
+          <div class="ghdr"><span class="gname" data-m="group-name">npm global</span><span class="gcount" data-m="group-count">9</span><span class="gspacer"></span></div>
+          <div class="more major" data-m="major-row"><svg class="chev"><use href="#i-chev"/></svg>9 major updates <span class="sub">· update one at a time</span></div>
+        </div>
+        <div class="group">
+          <div class="ghdr"><span class="gname">macOS</span><span class="gcount">3</span><span class="gspacer"></span></div>
+          <div class="row" data-m="row-macos"><div class="rtext"><div class="rname">Safari</div><div class="rver"><span class="to">27.2</span></div></div><button class="btn ghost" data-m="row-open-su">Open Software Update</button></div>
+          <div class="row"><div class="rtext"><div class="rname">macOS Tahoe 26.7.3 <span class="tag sec">restart</span></div><div class="rver"><span class="to">26.7.3</span></div></div><button class="btn ghost">Open Software Update</button></div>
+          <div class="row"><div class="rtext"><div class="rname">macOS 27.2.1 <span class="tag sec">restart</span></div><div class="rver"><span class="to">27.2.1</span></div></div><button class="btn ghost">Open Software Update</button></div>
+        </div>
+      </div>
+      <div class="ftr">
+        <button class="primary" disabled data-m="update-all">Update all (0)</button>
+        <span class="fspacer"></span>
+      </div>
+    </div>
+    <p style="margin-top:14px">13B. Expanded:</p>
+    <div class="pop dark" data-m="mj-expanded">
+      <div class="hdr">
+        <div class="hdr-text">
+          <div class="hdr-title" data-m="title">12 updates available</div>
+          <div class="hdr-sub" data-m="sub">Last checked today 09:01 · next tomorrow 09:00</div>
+        </div>
+        <button class="icon-btn" data-m="refresh"><svg><use href="#i-refresh"/></svg></button>
+        <button class="icon-btn"><svg><use href="#i-gear"/></svg></button>
+      </div>
+      <div class="vline" data-m="vline"><svg data-m="vline-icon"><use href="#i-check"/></svg><span data-m="vline-text">Bumpbar 0.2.1 · latest version</span></div>
+      <div class="list" data-m="list">
+        <div class="group">
+          <div class="ghdr"><span class="gname" data-m="group-name">npm global</span><span class="gcount" data-m="group-count">9</span><span class="gspacer"></span></div>
+          <div class="more major" data-m="major-row"><svg class="chev open"><use href="#i-chev"/></svg>9 major updates <span class="sub">· update one at a time</span></div>
+          <div class="row" data-m="row-major"><div class="rtext"><div class="rname" data-m="row-name">@musistudio/claude-code-router <span class="tag">major</span></div><div class="rver" data-m="row-ver">1.0.15 → <span class="to">3.1.6</span></div></div><button class="copy-btn" title="Copy command" data-m="row-copy"><svg><use href="#i-copy"/></svg></button><button class="btn" data-m="row-major-update">Update</button></div>
+          <div class="row"><div class="rtext"><div class="rname">@nestjs/cli <span class="tag">major</span></div><div class="rver">9.1.8 → <span class="to">12.0.15</span></div></div><button class="copy-btn" title="Copy command"><svg><use href="#i-copy"/></svg></button><button class="btn">Update</button></div>
+          <div class="row"><div class="rtext"><div class="rname">next <span class="tag">major</span></div><div class="rver">13.1.2 → <span class="to">16.4.6</span></div></div><button class="copy-btn" title="Copy command"><svg><use href="#i-copy"/></svg></button><button class="btn">Update</button></div>
+          <div class="row"><div class="rtext"><div class="rname">npm <span class="tag">major</span></div><div class="rver">11.20.0 → <span class="to">12.2.3</span></div></div><button class="copy-btn" title="Copy command"><svg><use href="#i-copy"/></svg></button><button class="btn">Update</button></div>
+          <div class="row"><div class="rtext"><div class="rname">npm-check-updates <span class="tag">major</span></div><div class="rver">16.10.12 → <span class="to">23.1.1</span></div></div><button class="copy-btn" title="Copy command"><svg><use href="#i-copy"/></svg></button><button class="btn">Update</button></div>
+          <div class="row"><div class="rtext"><div class="rname">puppeteer-core <span class="tag">major</span></div><div class="rver">24.37.1 → <span class="to">25.19.0</span></div></div><button class="copy-btn" title="Copy command"><svg><use href="#i-copy"/></svg></button><button class="btn">Update</button></div>
+          <div class="row"><div class="rtext"><div class="rname">typescript <span class="tag">major</span></div><div class="rver">4.9.4 → <span class="to">7.0.2</span></div></div><button class="copy-btn" title="Copy command"><svg><use href="#i-copy"/></svg></button><button class="btn">Update</button></div>
+          <div class="row"><div class="rtext"><div class="rname">typescript-language-server <span class="tag">major</span></div><div class="rver">5.3.0 → <span class="to">6.1.0</span></div></div><button class="copy-btn" title="Copy command"><svg><use href="#i-copy"/></svg></button><button class="btn">Update</button></div>
+          <div class="row"><div class="rtext"><div class="rname">uipro-cli <span class="tag">major</span></div><div class="rver">1.3.0 → <span class="to">2.2.3</span></div></div><button class="copy-btn" title="Copy command"><svg><use href="#i-copy"/></svg></button><button class="btn">Update</button></div>
+        </div>
+        <div class="group">
+          <div class="ghdr"><span class="gname">macOS</span><span class="gcount">3</span><span class="gspacer"></span></div>
+          <div class="row" data-m="row-macos"><div class="rtext"><div class="rname">Safari</div><div class="rver"><span class="to">27.2</span></div></div><button class="btn ghost" data-m="row-open-su">Open Software Update</button></div>
+          <div class="row"><div class="rtext"><div class="rname">macOS Tahoe 26.7.3 <span class="tag sec">restart</span></div><div class="rver"><span class="to">26.7.3</span></div></div><button class="btn ghost">Open Software Update</button></div>
+          <div class="row"><div class="rtext"><div class="rname">macOS 27.2.1 <span class="tag sec">restart</span></div><div class="rver"><span class="to">27.2.1</span></div></div><button class="btn ghost">Open Software Update</button></div>
+        </div>
+      </div>
+      <div class="ftr">
+        <button class="primary" disabled data-m="update-all">Update all (0)</button>
+        <span class="fspacer"></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 14. check progress ============ -->
+  <section class="state" id="f-checking">
+    <h2>14. Checking: which source and how far</h2>
+    <p>Today the subtitle only says "Checking…" and the refresh button spins; the macOS check alone took 39 s on this Mac (up to 3 min), so it looks stuck. Proposed: the subtitle names the source being checked and its position. Once a source takes longer than 10 s the elapsed seconds are added, so it is visibly alive. The list keeps showing the last results until the check ends. Opening the popover when the last check is older than 1 hour starts the same check automatically (task 14).</p>
+    <p style="margin-top:14px">14A. A fast source:</p>
+    <div class="pop dark" data-m="ck-fast">
+      <div class="hdr">
+        <div class="hdr-text">
+          <div class="hdr-title" data-m="title">12 updates available</div>
+          <div class="hdr-sub" data-m="sub">Checking npm… · 3 of 7</div>
+        </div>
+        <button class="icon-btn" data-m="refresh" disabled><svg class="spin"><use href="#i-spin"/></svg></button>
+        <button class="icon-btn"><svg><use href="#i-gear"/></svg></button>
+      </div>
+      <div class="vline" data-m="vline"><svg data-m="vline-icon"><use href="#i-check"/></svg><span data-m="vline-text">Bumpbar 0.2.1 · latest version</span></div>
+      <div class="list" data-m="list">
+        <div class="group">
+          <div class="ghdr"><span class="gname" data-m="group-name">npm global</span><span class="gcount" data-m="group-count">9</span><span class="gspacer"></span></div>
+          <div class="more major" data-m="major-row"><svg class="chev"><use href="#i-chev"/></svg>9 major updates <span class="sub">· update one at a time</span></div>
+        </div>
+        <div class="group">
+          <div class="ghdr"><span class="gname">macOS</span><span class="gcount">3</span><span class="gspacer"></span></div>
+          <div class="row" data-m="row-macos"><div class="rtext"><div class="rname">Safari</div><div class="rver"><span class="to">27.2</span></div></div><button class="btn ghost" data-m="row-open-su">Open Software Update</button></div>
+          <div class="row"><div class="rtext"><div class="rname">macOS Tahoe 26.7.3 <span class="tag sec">restart</span></div><div class="rver"><span class="to">26.7.3</span></div></div><button class="btn ghost">Open Software Update</button></div>
+          <div class="row"><div class="rtext"><div class="rname">macOS 27.2.1 <span class="tag sec">restart</span></div><div class="rver"><span class="to">27.2.1</span></div></div><button class="btn ghost">Open Software Update</button></div>
+        </div>
+      </div>
+      <div class="ftr">
+        <button class="primary" disabled data-m="update-all">Update all (0)</button>
+        <span class="fspacer"></span>
+      </div>
+    </div>
+    <p style="margin-top:14px">14B. A slow source (macOS, after 10 s):</p>
+    <div class="pop dark" data-m="ck-slow">
+      <div class="hdr">
+        <div class="hdr-text">
+          <div class="hdr-title" data-m="title">12 updates available</div>
+          <div class="hdr-sub" data-m="sub">Checking macOS updates… · 7 of 7 · 24 s</div>
+        </div>
+        <button class="icon-btn" data-m="refresh" disabled><svg class="spin"><use href="#i-spin"/></svg></button>
+        <button class="icon-btn"><svg><use href="#i-gear"/></svg></button>
+      </div>
+      <div class="vline" data-m="vline"><svg data-m="vline-icon"><use href="#i-check"/></svg><span data-m="vline-text">Bumpbar 0.2.1 · latest version</span></div>
+      <div class="list" data-m="list">
+        <div class="group">
+          <div class="ghdr"><span class="gname" data-m="group-name">npm global</span><span class="gcount" data-m="group-count">9</span><span class="gspacer"></span></div>
+          <div class="more major" data-m="major-row"><svg class="chev"><use href="#i-chev"/></svg>9 major updates <span class="sub">· update one at a time</span></div>
+        </div>
+        <div class="group">
+          <div class="ghdr"><span class="gname">macOS</span><span class="gcount">3</span><span class="gspacer"></span></div>
+          <div class="row" data-m="row-macos"><div class="rtext"><div class="rname">Safari</div><div class="rver"><span class="to">27.2</span></div></div><button class="btn ghost" data-m="row-open-su">Open Software Update</button></div>
+          <div class="row"><div class="rtext"><div class="rname">macOS Tahoe 26.7.3 <span class="tag sec">restart</span></div><div class="rver"><span class="to">26.7.3</span></div></div><button class="btn ghost">Open Software Update</button></div>
+          <div class="row"><div class="rtext"><div class="rname">macOS 27.2.1 <span class="tag sec">restart</span></div><div class="rver"><span class="to">27.2.1</span></div></div><button class="btn ghost">Open Software Update</button></div>
+        </div>
+      </div>
+      <div class="ftr">
+        <button class="primary" disabled data-m="update-all">Update all (0)</button>
+        <span class="fspacer"></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 15. copy feedback ============ -->
+  <section class="state" id="f-copied">
+    <h2>15. Copy feedback</h2>
+    <p>Copying works today but nothing on screen changes, so the click looks lost. Proposed: for 1.5 s after a copy the icon turns into a green check (tooltip "Copied"), then goes back. The same for the text copy buttons in the log window: the label reads "Copied" for 1.5 s; the button keeps its width so nothing shifts.</p>
+    <p style="margin-top:14px">15A. Major row right after the copy icon was clicked (npm):</p>
+    <div class="pop dark" data-m="cp-row">
+      <div class="list">
+        <div class="group">
+          <div class="ghdr"><span class="gname" data-m="group-name">npm global</span><span class="gcount" data-m="group-count">9</span><span class="gspacer"></span></div>
+          <div class="more major" data-m="major-row"><svg class="chev open"><use href="#i-chev"/></svg>9 major updates <span class="sub">· update one at a time</span></div>
+          <div class="row"><div class="rtext"><div class="rname">next <span class="tag">major</span></div><div class="rver">13.1.2 → <span class="to">16.4.6</span></div></div><button class="copy-btn" title="Copy command"><svg><use href="#i-copy"/></svg></button><button class="btn">Update</button></div>
+          <div class="row"><div class="rtext"><div class="rname">npm <span class="tag">major</span></div><div class="rver">11.20.0 → <span class="to">12.2.3</span></div></div><button class="copy-btn done" title="Copied" data-m="row-copied"><svg><use href="#i-check"/></svg></button><button class="btn">Update</button></div>
+          <div class="row"><div class="rtext"><div class="rname">npm-check-updates <span class="tag">major</span></div><div class="rver">16.10.12 → <span class="to">23.1.1</span></div></div><button class="copy-btn" title="Copy command"><svg><use href="#i-copy"/></svg></button><button class="btn">Update</button></div>
+        </div>
+      </div>
+    </div>
+    <p style="margin-top:14px">15B. Log window footer right after "Copy command":</p>
+    <div class="win logwin" data-m="cp-log">
+      <div class="lfoot">
+        <button class="btn">Copy log</button>
+        <button class="btn copied" style="min-width:104px">Copied</button>
+        <button class="btn">Show in Finder</button>
+        <span class="fspacer"></span>
+        <button class="primary">Retry</button>
       </div>
     </div>
   </section>

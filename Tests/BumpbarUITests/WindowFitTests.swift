@@ -25,10 +25,12 @@ struct WindowFitTests {
 
     /// A borderless window hosting the popover like the MenuBarExtra window does: it takes its size once and does
     /// not follow the hosted view by itself (`sizingOptions = []`; the app's real window showed exactly this).
-    static func hostedWindow(_ model: AppModel) async -> NSWindow {
-        let host = NSHostingView(rootView: PopoverRoot(model: model))
+    static func hostedWindow(_ model: AppModel, origin: NSPoint = NSPoint(x: 400, y: 300),
+                             statusItemWindow: (@MainActor () -> NSWindow?)? = nil) async -> NSWindow {
+        let root = statusItemWindow.map { PopoverRoot(model: model, statusItemWindow: $0) } ?? PopoverRoot(model: model)
+        let host = NSHostingView(rootView: root)
         host.sizingOptions = []
-        let window = NSWindow(contentRect: NSRect(origin: NSPoint(x: 400, y: 300), size: NSSize(width: 360, height: 700)),
+        let window = NSWindow(contentRect: NSRect(origin: origin, size: NSSize(width: 360, height: 700)),
                               styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.contentView = host
@@ -91,5 +93,88 @@ struct PasswordPanelFitTests {
         model.wrongPassword = false
         await WindowFitTests.settle(panel, until: { abs(panel.frame.height - plain) < 1 })
         #expect(abs(panel.frame.height - plain) < 1, "panel should shrink back to \(plain), is \(panel.frame.height) (was \(wrong))")
+    }
+}
+
+/// Bug 2026-11-29: macOS places the popover under the status item when it opens, but the status item changes width
+/// with its state (spinner 37 pt -> badge with a count 54 pt after a run) and its left edge moves while the popover
+/// stays open; the popover kept its old x (real app: item 966 -> 948, window stayed at 967). The popover must keep
+/// the x relation it had at open and stay on screen.
+@MainActor
+struct PopoverAnchorTests {
+    /// Stands in for the app's `NSStatusBarWindow`: moving it posts the same move/resize notifications.
+    static func fakeStatusItemWindow(x: CGFloat, y: CGFloat, width: CGFloat = 37) -> NSWindow {
+        let w = NSWindow(contentRect: NSRect(x: x, y: y, width: width, height: 24), styleMask: [.borderless], backing: .buffered, defer: false)
+        w.isReleasedWhenClosed = false
+        w.alphaValue = 0; w.ignoresMouseEvents = true
+        w.orderFrontRegardless()
+        return w
+    }
+
+    @Test func popoverFollowsTheStatusItemWhenItChangesWidth() async {
+        let status = Self.fakeStatusItemWindow(x: 399, y: 1100)
+        defer { status.orderOut(nil) }
+        let window = await WindowFitTests.hostedWindow(Fixtures.model(results: PopoverHeightTests.longResults),
+                                                        statusItemWindow: { status })
+        defer { window.orderOut(nil) }
+        let opened = window.frame
+        #expect(abs(opened.minX - 400) < 0.5, "popover should open where it was placed (\(opened.minX))")
+
+        // Spinner -> badge: the item grows 17 pt to the left (966,37 -> 948,54 in the real app).
+        status.setFrame(NSRect(x: 381, y: 1100, width: 54, height: 24), display: false)
+        await WindowFitTests.settle(window, until: { abs(window.frame.minX - 382) < 0.5 })
+        #expect(abs(window.frame.minX - 382) < 0.5, "popover x \(window.frame.minX) should follow the item to 382")
+        #expect(abs(window.frame.maxY - opened.maxY) < 0.5, "top edge moved")
+        #expect(abs(window.frame.width - opened.width) < 0.5 && abs(window.frame.height - opened.height) < 0.5, "size changed")
+
+        // Badge -> spinner: back to the right.
+        status.setFrame(NSRect(x: 405, y: 1100, width: 37, height: 24), display: false)
+        await WindowFitTests.settle(window, until: { abs(window.frame.minX - 406) < 0.5 })
+        #expect(abs(window.frame.minX - 406) < 0.5, "popover x \(window.frame.minX) should follow the item to 406")
+    }
+
+    @Test func popoverWithoutStatusItemKeepsItsX() async {
+        // Settings, log and password windows attach WindowFitter without a status item: x never changes.
+        let window = await WindowFitTests.hostedWindow(Fixtures.model(results: PopoverHeightTests.longResults),
+                                                        statusItemWindow: { nil })
+        defer { window.orderOut(nil) }
+        #expect(abs(window.frame.minX - 400) < 0.5)
+    }
+
+    // MARK: geometry
+
+    let screen = NSRect(x: 0, y: 0, width: 1512, height: 944)
+    let popover = NSRect(x: 967, y: 300, width: 360, height: 640)
+
+    @Test func followsTheItemByTheSameDelta() {
+        let left = WindowFitter.anchoredFrame(window: popover, statusItem: NSRect(x: 948, y: 944, width: 54, height: 24), offset: 1, screen: screen)
+        #expect(left.minX == 949)
+        let right = WindowFitter.anchoredFrame(window: popover, statusItem: NSRect(x: 1000, y: 944, width: 37, height: 24), offset: 1, screen: screen)
+        #expect(right.minX == 1001)
+        for f in [left, right] {
+            #expect(f.size == popover.size && f.minY == popover.minY && f.maxY == popover.maxY)
+        }
+    }
+
+    @Test func clampedAtTheRightScreenEdge() {
+        let f = WindowFitter.anchoredFrame(window: popover, statusItem: NSRect(x: 1400, y: 944, width: 54, height: 24), offset: 1, screen: screen)
+        #expect(f.maxX == screen.maxX, "\(f)")
+        #expect(f.size == popover.size && f.minY == popover.minY)
+    }
+
+    @Test func clampedAtTheLeftScreenEdge() {
+        let f = WindowFitter.anchoredFrame(window: popover, statusItem: NSRect(x: -40, y: 944, width: 37, height: 24), offset: 1, screen: screen)
+        #expect(f.minX == screen.minX)
+    }
+
+    @Test func keepsANegativeOffsetMacOSGaveNearTheEdge() {
+        // Opened clamped (window left of the item); moving 18 pt left keeps the same relation.
+        let f = WindowFitter.anchoredFrame(window: popover, statusItem: NSRect(x: 1382, y: 944, width: 54, height: 24), offset: -230, screen: screen)
+        #expect(f.minX == 1152)
+    }
+
+    @Test func noScreenMeansNoClamp() {
+        let f = WindowFitter.anchoredFrame(window: popover, statusItem: NSRect(x: 5000, y: 944, width: 37, height: 24), offset: 1, screen: nil)
+        #expect(f.minX == 5001)
     }
 }

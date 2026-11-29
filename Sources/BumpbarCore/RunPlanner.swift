@@ -20,4 +20,11 @@ public enum RunPlanner {
     public static func updateAll(_ items: [UpdateItem]) -> [UpdateItem] {
         ordered(runnable(items))
     }
+
+    /// What a run may execute (D-013). A single requested major npm/pnpm item runs on its own ("Update" on its row);
+    /// in any bulk request majors are dropped as in `updateAll`. macOS items never run.
+    public static func plan(_ items: [UpdateItem]) -> [UpdateItem] {
+        if items.count == 1, items[0].notifyOnly == .major { return items }
+        return updateAll(items)
+    }
 }

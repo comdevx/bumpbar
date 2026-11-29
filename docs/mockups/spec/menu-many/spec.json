@@ -1,5 +1,5 @@
 {
-  "source": "~/Projects/bumpbar/docs/mockups/menu.html",
+  "source": "/Users/x/Projects/bumpbar/docs/mockups/menu.html",
   "frame": "#f-many .pop",
   "viewport": "1680x2400",
   "scale": 2,
@@ -7,7 +7,7 @@
     "w": 360,
     "h": 651.28
   },
-  "createdAt": "2026-11-27T10:31:38.372Z",
+  "createdAt": "2026-11-29T12:04:04.844Z",
   "keys": {
     "title": {
       "rect": {
@@ -263,7 +263,7 @@
         "overflow-y": "auto",
         "opacity": "1"
       },
-      "text": "Homebrew 8 Update group App Store 2 Update group npm global 22 Update group (12) @github/copilot 1.0.70 → 1.0.116 Update @google/gemini-cli 0.34.0 → 0.71.1 Update @playwright/mcp 0.0.64 → 0.0.86 Updat",
+      "text": "Homebrew 8 Update group App Store 2 Update group npm global 22 Update group (12) 10 major updates · update one at a time @github/copilot 1.0.70 → 1.0.116 Update @google/gemini-cli 0.34.0 → 0.71.1 Upda",
       "childCount": 6,
       "selector": "[data-m=\"list\"]"
     },
@@ -349,14 +349,57 @@
         "overflow-y": "visible",
         "opacity": "1"
       },
-      "text": "npm global 22 Update group (12) @github/copilot 1.0.70 → 1.0.116 Update @google/gemini-cli 0.34.0 → 0.71.1 Update @playwright/mcp 0.0.64 → 0.0.86 Update firebase-tools 15.13.0 → 15.37.0 Update playwri",
+      "text": "npm global 22 Update group (12) 10 major updates · update one at a time @github/copilot 1.0.70 → 1.0.116 Update @google/gemini-cli 0.34.0 → 0.71.1 Update @playwright/mcp 0.0.64 → 0.0.86 Update firebas",
       "childCount": 8,
       "selector": "[data-m=\"group-expanded\"]"
+    },
+    "major-row": {
+      "rect": {
+        "x": 0,
+        "y": 221.97,
+        "w": 360,
+        "h": 27.59
+      },
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "justify-content": "normal",
+        "align-items": "center",
+        "gap": 6,
+        "width": 360,
+        "height": 27.59,
+        "padding-top": 6,
+        "padding-right": 12,
+        "padding-bottom": 6,
+        "padding-left": 14,
+        "margin-top": 0,
+        "margin-bottom": 0,
+        "font-size": 12,
+        "font-weight": "400",
+        "line-height": 15.6,
+        "color": "rgba(110,110,115,1)",
+        "background-color": "rgba(0,0,0,0)",
+        "background-image": "none",
+        "border-top-width": 0,
+        "border-top-color": "rgba(110,110,115,1)",
+        "border-bottom-width": 0,
+        "border-bottom-color": "rgba(110,110,115,1)",
+        "border-radius": 0,
+        "box-shadow": "none",
+        "text-align": "start",
+        "white-space": "normal",
+        "overflow-y": "visible",
+        "opacity": "1"
+      },
+      "text": "10 major updates · update one at a time",
+      "childCount": 2,
+      "selector": "[data-m=\"major-row\"]"
     },
     "show-more": {
       "rect": {
         "x": 0,
-        "y": 432.91,
+        "y": 460.5,
         "w": 360,
         "h": 27.59
       },
@@ -395,49 +438,6 @@
       "text": "Show 7 more · depcheck, nodemon, serve, yarn…",
       "childCount": 1,
       "selector": "[data-m=\"show-more\"]"
-    },
-    "major-row": {
-      "rect": {
-        "x": 0,
-        "y": 460.5,
-        "w": 360,
-        "h": 27.59
-      },
-      "style": {
-        "display": "flex",
-        "flex-direction": "row",
-        "flex-wrap": "nowrap",
-        "justify-content": "normal",
-        "align-items": "center",
-        "gap": 6,
-        "width": 360,
-        "height": 27.59,
-        "padding-top": 6,
-        "padding-right": 12,
-        "padding-bottom": 6,
-        "padding-left": 14,
-        "margin-top": 0,
-        "margin-bottom": 0,
-        "font-size": 12,
-        "font-weight": "400",
-        "line-height": 15.6,
-        "color": "rgba(110,110,115,1)",
-        "background-color": "rgba(0,0,0,0)",
-        "background-image": "none",
-        "border-top-width": 0,
-        "border-top-color": "rgba(110,110,115,1)",
-        "border-bottom-width": 0,
-        "border-bottom-color": "rgba(110,110,115,1)",
-        "border-radius": 0,
-        "box-shadow": "none",
-        "text-align": "start",
-        "white-space": "normal",
-        "overflow-y": "visible",
-        "opacity": "1"
-      },
-      "text": "10 major updates · notify only",
-      "childCount": 2,
-      "selector": "[data-m=\"major-row\"]"
     },
     "update-all": {
       "rect": {

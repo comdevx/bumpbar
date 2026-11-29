@@ -1,13 +1,13 @@
 {
-  "source": "~/Projects/bumpbar/docs/mockups/menu.html",
+  "source": "/Users/x/Projects/bumpbar/docs/mockups/menu.html",
   "frame": "#f-populated .pop",
   "viewport": "1680x2400",
   "scale": 2,
   "frameRect": {
     "w": 360,
-    "h": 954.19
+    "h": 882.81
   },
-  "createdAt": "2026-11-27T10:31:28.035Z",
+  "createdAt": "2026-11-29T12:04:01.489Z",
   "keys": {
     "hdr": {
       "rect": {
@@ -358,7 +358,7 @@
         "x": 0,
         "y": 76.48,
         "w": 360,
-        "h": 831.81
+        "h": 760.44
       },
       "style": {
         "display": "block",
@@ -368,7 +368,7 @@
         "align-items": "normal",
         "gap": "normal",
         "width": 360,
-        "height": 831.81,
+        "height": 760.44,
         "padding-top": 0,
         "padding-right": 0,
         "padding-bottom": 0,
@@ -955,12 +955,12 @@
       "childCount": 0,
       "selector": "[data-m=\"open-appstore\"]"
     },
-    "row-major": {
+    "major-row": {
       "rect": {
         "x": 0,
-        "y": 489.69,
+        "y": 363.13,
         "w": 360,
-        "h": 42.19
+        "h": 27.59
       },
       "style": {
         "display": "flex",
@@ -968,103 +968,17 @@
         "flex-wrap": "nowrap",
         "justify-content": "normal",
         "align-items": "center",
-        "gap": 8,
+        "gap": 6,
         "width": 360,
-        "height": 42.19,
-        "padding-top": 5,
+        "height": 27.59,
+        "padding-top": 6,
         "padding-right": 12,
-        "padding-bottom": 5,
+        "padding-bottom": 6,
         "padding-left": 14,
         "margin-top": 0,
         "margin-bottom": 0,
-        "font-size": 13,
-        "font-weight": "400",
-        "line-height": 16.9,
-        "color": "rgba(29,29,31,1)",
-        "background-color": "rgba(0,0,0,0)",
-        "background-image": "none",
-        "border-top-width": 0,
-        "border-top-color": "rgba(29,29,31,1)",
-        "border-bottom-width": 0,
-        "border-bottom-color": "rgba(29,29,31,1)",
-        "border-radius": 0,
-        "box-shadow": "none",
-        "text-align": "start",
-        "white-space": "normal",
-        "overflow-y": "visible",
-        "opacity": "1"
-      },
-      "text": "npm MAJOR 11.20.0 → 12.2.3 Copy command",
-      "childCount": 2,
-      "selector": "[data-m=\"row-major\"]"
-    },
-    "tag-major": {
-      "rect": {
-        "x": 46.61,
-        "y": 495.95,
-        "w": 45.5,
-        "h": 14.34
-      },
-      "style": {
-        "display": "block",
-        "flex-direction": "row",
-        "flex-wrap": "nowrap",
-        "justify-content": "normal",
-        "align-items": "normal",
-        "gap": "normal",
-        "width": 45.5,
-        "height": 14.34,
-        "padding-top": 1,
-        "padding-right": 4,
-        "padding-bottom": 1,
-        "padding-left": 4,
-        "margin-top": 0,
-        "margin-bottom": 0,
-        "font-size": 9.5,
-        "font-weight": "700",
-        "line-height": 12.35,
-        "color": "rgba(255,159,10,1)",
-        "background-color": "rgba(255,159,10,0.16)",
-        "background-image": "none",
-        "border-top-width": 0,
-        "border-top-color": "rgba(255,159,10,1)",
-        "border-bottom-width": 0,
-        "border-bottom-color": "rgba(255,159,10,1)",
-        "border-radius": 4,
-        "box-shadow": "none",
-        "text-align": "start",
-        "white-space": "nowrap",
-        "overflow-y": "visible",
-        "opacity": "1"
-      },
-      "text": "MAJOR",
-      "childCount": 0,
-      "selector": "[data-m=\"tag-major\"]"
-    },
-    "row-copy": {
-      "rect": {
-        "x": 245.98,
-        "y": 499.98,
-        "w": 102.02,
-        "h": 21.59
-      },
-      "style": {
-        "display": "block",
-        "flex-direction": "row",
-        "flex-wrap": "nowrap",
-        "justify-content": "normal",
-        "align-items": "normal",
-        "gap": "normal",
-        "width": 102.02,
-        "height": 21.59,
-        "padding-top": 3,
-        "padding-right": 6,
-        "padding-bottom": 3,
-        "padding-left": 6,
-        "margin-top": 0,
-        "margin-bottom": 0,
         "font-size": 12,
-        "font-weight": "500",
+        "font-weight": "400",
         "line-height": 15.6,
         "color": "rgba(110,110,115,1)",
         "background-color": "rgba(0,0,0,0)",
@@ -1073,21 +987,21 @@
         "border-top-color": "rgba(110,110,115,1)",
         "border-bottom-width": 0,
         "border-bottom-color": "rgba(110,110,115,1)",
-        "border-radius": 6,
+        "border-radius": 0,
         "box-shadow": "none",
-        "text-align": "center",
-        "white-space": "nowrap",
+        "text-align": "start",
+        "white-space": "normal",
         "overflow-y": "visible",
         "opacity": "1"
       },
-      "text": "Copy command",
-      "childCount": 0,
-      "selector": "[data-m=\"row-copy\"]"
+      "text": "2 major updates · update one at a time",
+      "childCount": 2,
+      "selector": "[data-m=\"major-row\"]"
     },
     "row-macos": {
       "rect": {
         "x": 0,
-        "y": 817.92,
+        "y": 746.55,
         "w": 360,
         "h": 42.19
       },
@@ -1130,7 +1044,7 @@
     "row-open-su": {
       "rect": {
         "x": 204.44,
-        "y": 828.22,
+        "y": 756.84,
         "w": 143.56,
         "h": 21.59
       },
@@ -1173,7 +1087,7 @@
     "footer": {
       "rect": {
         "x": 0,
-        "y": 908.3,
+        "y": 836.92,
         "w": 360,
         "h": 45.89
       },
@@ -1216,7 +1130,7 @@
     "update-all": {
       "rect": {
         "x": 12,
-        "y": 919.3,
+        "y": 847.92,
         "w": 108.83,
         "h": 24.89
       },
@@ -1259,7 +1173,7 @@
     "footer-note": {
       "rect": {
         "x": 128.83,
-        "y": 924.59,
+        "y": 853.22,
         "w": 160.23,
         "h": 14.3
       },

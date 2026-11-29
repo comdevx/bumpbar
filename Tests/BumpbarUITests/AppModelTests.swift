@@ -79,13 +79,19 @@ struct AppModelTests {
         #expect(expanded.more == nil)
     }
 
-    @Test func fewItemsHaveNoShowMoreAndShowMajorInline() {
+    /// Changed by D-013 (task 14): majors used to sit inline in short lists with a "Copy command" button; they now live
+    /// in the collapsed "N major updates" row of every list, and the rows inside it have copy icon + Update.
+    @Test func fewItemsHaveNoShowMoreAndMajorsSitInTheCollapsedRow() {
         let m = makeModel(Fixtures.populatedResults)
         let npm = m.popoverState.groups.first { $0.title == "npm global" }!
-        #expect(npm.rows.count == 5)
-        #expect(npm.more == nil && npm.major == nil && npm.collapsed == nil)
-        #expect(npm.rows.last?.tags == [.major])
-        #expect(npm.rows.last?.trailing == .copyCommand)
+        #expect(npm.rows.count == 3 && npm.rows.allSatisfy { $0.trailing == .update })
+        #expect(npm.more == nil && npm.collapsed == nil)
+        #expect(npm.count == 5)
+        #expect(npm.major == MajorState(count: 2, expanded: false, rows: []))
+        m.toggleMajor(npm.id)
+        let open = m.popoverState.groups.first { $0.title == "npm global" }?.major
+        #expect(open?.rows.map(\.name) == ["npm", "@nestjs/cli"])
+        #expect(open?.rows.allSatisfy { $0.tags == [.major] && $0.trailing == .copyAndUpdate } == true)
     }
 
     @Test func majorItemsCollapseIntoOneRowInLongLists() {
@@ -96,7 +102,7 @@ struct AppModelTests {
         m.toggleMajor(g.id)
         let open = m.popoverState.groups[0].major!
         #expect(open.expanded && open.rows.count == 10)
-        #expect(open.rows.allSatisfy { $0.trailing == .copyCommand })
+        #expect(open.rows.allSatisfy { $0.trailing == .copyAndUpdate })
     }
 
     @Test func collapsedStatePersists() {
@@ -220,11 +226,13 @@ struct AppModelTests {
         #expect(updater.ranItems.last?.map(\.name) == ["@playwright/mcp", "firebase-tools", "playwright"])
     }
 
-    @Test func notifyOnlyItemsAreNeverUpdated() async {
+    /// Changed by D-013 (task 14): this used to also assert that a major item never runs; now only macOS items are
+    /// notify only for single updates (the major row has its own Update button, see MajorUpdateTests).
+    @Test func macOSItemsAreNeverUpdated() async {
         let updater = StubUpdater()
         let m = makeModel(Fixtures.populatedResults, updater: updater)
-        await m.update(itemID: Fixtures.npmMajor.id)
         await m.update(itemID: Fixtures.macTahoe.id)
+        await m.update(itemID: Fixtures.mac27.id)
         await m.updateGroup(String(UpdateGroup.macOS.rawValue))
         #expect(updater.ranItems.isEmpty)
     }

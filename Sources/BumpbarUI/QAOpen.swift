@@ -27,6 +27,8 @@ public enum QAOpen {
 
     public enum PopoverScenario: String, Equatable, Sendable, CaseIterable {
         case list, long, many, updating, finished, empty, filter, more, selfupdate
+        /// Frame 13: majors collapsed / expanded; frame 14: a fast and a slow source while checking.
+        case major, majorOpen = "major-open", checking, checkingSlow = "checking-slow"
     }
 
     public static let popoverStepSeconds = 12.0
@@ -113,6 +115,16 @@ enum QAFixtures {
         return [SourceResult(target: .homebrew, items: hb), SourceResult(target: .appStore, items: [telegram, magnet]),
                 SourceResult(target: .npm, items: safe + majors), SourceResult(target: .pnpm, items: [pnpmMajor]),
                 SourceResult(target: .rustup, items: [rustStable, rustup]), SourceResult(target: .macOS, items: [macTahoe, mac27])]
+    }
+
+    /// Frame 13/14: this Mac's data, 12 updates (9 npm majors, 3 macOS).
+    static var majorsOnly: [SourceResult] {
+        let npm = [("@musistudio/claude-code-router", "1.0.15", "3.1.6"), ("@nestjs/cli", "9.1.8", "12.0.15"), ("next", "13.1.2", "16.4.6"),
+                   ("npm", "11.20.0", "12.2.3"), ("npm-check-updates", "16.10.12", "23.1.1"), ("puppeteer-core", "24.37.1", "25.19.0"),
+                   ("typescript", "4.9.4", "7.0.2"), ("typescript-language-server", "5.3.0", "6.1.0"), ("uipro-cli", "1.3.0", "2.2.3")]
+        let safari = item(.macOS, "Safari", nil, "27.2", notify: .macOS)
+        return [SourceResult(target: .npm, items: npm.map { item(.npm, $0.0, $0.1, $0.2, notify: .major) }),
+                SourceResult(target: .macOS, items: [safari, macTahoe, mac27])]
     }
 
     static var runItems: [ItemRunState] {
@@ -211,6 +223,11 @@ extension AppModel {
         case .filter:
             setResults(QAFixtures.long, checkedAt: at)
             filterText = "formula1"
+        case .major, .majorOpen, .checking, .checkingSlow:
+            setResults(QAFixtures.majorsOnly, checkedAt: at)
+            if scenario == .majorOpen { toggleMajor(String(UpdateGroup.npm.rawValue)) }
+            if scenario == .checking { qaShowCheck(source: .npm, index: 3, total: 7, elapsed: 2) }
+            if scenario == .checkingSlow { qaShowCheck(source: .macOS, index: 7, total: 7, elapsed: 24) }
         case .more:
             setResults(QAFixtures.many, checkedAt: at)
             for g in UpdateGroup.allCases { showMore(String(g.rawValue)); if collapsedGroups.contains(g) { toggleGroup(String(g.rawValue)) } }
@@ -218,5 +235,5 @@ extension AppModel {
         }
     }
 
-    func qaResetRun() { restoreRun(items: [], running: false); qaSetRunNote(nil); dismissRun(); qaResetViews() }
+    func qaResetRun() { restoreRun(items: [], running: false); qaSetRunNote(nil); dismissRun(); qaResetViews(); qaStopCheck() }
 }

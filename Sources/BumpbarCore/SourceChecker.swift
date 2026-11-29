@@ -53,9 +53,14 @@ public struct SourceChecker: Sendable {
     // MARK: - Entry points
 
     /// Checks sequentially (one job at a time); a failing source never hides the others.
-    public func checkAll(_ targets: [CheckTarget] = CheckTarget.allCases) async -> [SourceResult] {
+    /// `started` is awaited right before each target runs (the UI shows "Checking npm… · 3 of 7").
+    public func checkAll(_ targets: [CheckTarget] = CheckTarget.allCases,
+                         started: @Sendable (CheckTarget) async -> Void = { _ in }) async -> [SourceResult] {
         var results: [SourceResult] = []
-        for t in targets { results.append(await check(t)) }
+        for t in targets {
+            await started(t)
+            results.append(await check(t))
+        }
         return results
     }
 
