@@ -55,6 +55,30 @@ struct FidelityTests {
         let r = try Fidelity.run(frame: "password", view: PasswordPromptView(model: Fixtures.password()), width: 300, known: Self.known["password"] ?? [:])
         check("password", r)
     }
+    @Test func passwordDark() throws {
+        let r = try Fidelity.run(frame: "password-dark", view: PasswordPromptView(model: Fixtures.passwordDark()), width: 300, dark: true, known: Self.known["password-dark"] ?? [:])
+        check("password-dark", r)
+    }
+    @Test func passwordDarkWrong() throws {
+        let r = try Fidelity.run(frame: "password-dark-wrong", view: PasswordPromptView(model: Fixtures.passwordDark(wrong: true)), width: 300, dark: true,
+                                 known: Self.known["password-dark-wrong"] ?? [:])
+        check("password-dark-wrong", r)
+    }
+    @Test func retryRunning() throws {
+        let logs = QAFixtures.retryLogs()
+        let view = MockWindowChrome(title: logs.running.title, titleKeys: ["log-title"]) { LogView(content: logs.running, retry: .running) }.frame(width: 640)
+        check("retry-running", try Fidelity.run(frame: "retry-running", view: view, width: 640, known: Self.known["retry-running"] ?? [:]))
+    }
+    @Test func retryDone() throws {
+        let logs = QAFixtures.retryLogs()
+        let view = MockWindowChrome(title: logs.done.title, titleKeys: ["log-title"]) { LogView(content: logs.done, retry: .hidden(previous: "Warning (timed out)")) }.frame(width: 640)
+        check("retry-done", try Fidelity.run(frame: "retry-done", view: view, width: 640, known: Self.known["retry-done"] ?? [:]))
+    }
+    @Test func retryBlocked() throws {
+        let logs = QAFixtures.retryLogs()
+        let view = MockWindowChrome(title: logs.before.title, titleKeys: ["log-title"]) { LogView(content: logs.before, retry: .blocked) }.frame(width: 640)
+        check("retry-blocked", try Fidelity.run(frame: "retry-blocked", view: view, width: 640, known: Self.known["retry-blocked"] ?? [:]))
+    }
     @Test func many() throws {
         let r = try Fidelity.run(frame: "many", view: PopoverView(state: Fixtures.many()), width: 360, known: Self.known["many"] ?? [:])
         check("many", r)

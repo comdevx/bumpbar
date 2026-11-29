@@ -34,7 +34,8 @@ public struct LogWindowRoot: View {
         if let content = model.viewedLog {
             LogView(content: content,
                     onCopyLog: { model.copyLog() }, onCopyCommand: { model.copyLogCommand() },
-                    onReveal: { model.revealLog() }, onRetry: { Task { await model.retryViewedItem() } })
+                    onReveal: { model.revealLog() }, onRetry: { Task { await model.retryViewedItem() } },
+                    retry: model.logRetry)
                 .id(content.logPath ?? content.title)
                 .navigationTitle(content.title)
         } else {
@@ -201,7 +202,7 @@ extension AppServices {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1) { MainActor.assumeIsolated { preview.wrongPassword = true } }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 6) { MainActor.assumeIsolated { preview.wrongPassword = false } }
             }
-        case .settings, .settingsHint, .log, .logLong, .logSwitch:
+        case .settings, .settingsHint, .log, .logLong, .logSwitch, .logRetry:
             break
         }
     }
@@ -233,6 +234,22 @@ extension AppServices {
             NSApp.activate(ignoringOtherApps: true); open(WindowID.log)
             DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [model] in MainActor.assumeIsolated { model.qaSetViewedLog(short) } }
             DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [model] in MainActor.assumeIsolated { model.qaSetViewedLog(tall) } }
+        case .logRetry:
+            qaOpened = true
+            // Frame 12 in time order: A (old attempt, Retry enabled) -> B (running) -> C (done, previous attempt) -> D (blocked).
+            let logs = QAFixtures.retryLogs()
+            model.qaSetViewedLog(logs.before)
+            NSApp.activate(ignoringOtherApps: true); open(WindowID.log)
+            DispatchQueue.main.asyncAfter(deadline: .now() + QAOpen.logStepSeconds) { [model] in MainActor.assumeIsolated { model.qaSetViewedLog(logs.running) } }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2 * QAOpen.logStepSeconds) { [model] in
+                MainActor.assumeIsolated { model.qaSetViewedLog(logs.done, previous: logs.before.shortResult) }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3 * QAOpen.logStepSeconds) { [model] in
+                MainActor.assumeIsolated {
+                    model.qaSetViewedLog(logs.before)
+                    model.restoreRun(items: QAFixtures.runItems, running: true)   // another run is in progress
+                }
+            }
         default: break
         }
     }

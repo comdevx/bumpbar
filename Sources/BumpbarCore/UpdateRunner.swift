@@ -12,6 +12,7 @@ public actor UpdateRunner {
     private let updateTimeout: TimeInterval
     private let verifyTimeout: TimeInterval
     private let passwordTimeoutWait: TimeInterval
+    private let outputInterval: TimeInterval
     private let commandBuilder: @Sendable (UpdateItem) throws -> UpdateCommand
 
     private var job: Job = .idle
@@ -30,6 +31,7 @@ public actor UpdateRunner {
         updateTimeout: TimeInterval = 30 * 60,
         verifyTimeout: TimeInterval = 60,
         passwordTimeoutWait: TimeInterval = 60,
+        outputInterval: TimeInterval = 1,
         commandBuilder: @escaping @Sendable (UpdateItem) throws -> UpdateCommand = { try UpdateCommandBuilder.command(for: $0) }
     ) {
         self.runner = runner
@@ -40,6 +42,7 @@ public actor UpdateRunner {
         self.updateTimeout = updateTimeout
         self.verifyTimeout = verifyTimeout
         self.passwordTimeoutWait = passwordTimeoutWait
+        self.outputInterval = outputInterval
         self.commandBuilder = commandBuilder
     }
 
@@ -170,7 +173,12 @@ public actor UpdateRunner {
             broker.beginItem(item.displayName)
             for (k, v) in broker.environment { env[k] = v }
         }
+        // Output is streamed into the log file while the command runs (the log window follows it); the final
+        // write below closes the stream first, so a late snapshot can never overwrite the final result.
+        let stream = LogStream(log: log)
         var options = RunOptions()
+        options.onOutput = { stdout, stderr in stream.snapshot(stdout: stdout, stderr: stderr) }
+        options.outputInterval = outputInterval
         if usesPassword, let broker {
             // The broker serves only the process group of this child, and signals sudo on timeout.
             options.onSpawn = { [broker] pgid in broker.childStarted(pgid: pgid) }
@@ -218,7 +226,7 @@ public actor UpdateRunner {
         case .warning(let m): logResult = "Warning: \(m)"
         default: logResult = "\(status)"
         }
-        log.write(result: logResult, exitCode: result.timedOut ? nil : result.exitCode, note: note, stdout: result.stdout, stderr: result.stderr)
+        stream.finish(result: logResult, exitCode: result.timedOut ? nil : result.exitCode, note: note, stdout: result.stdout, stderr: result.stderr)
         setState(index, { $0.status = status; $0.note = note }, runID: runID, runStart: runStart)
     }
 
@@ -244,5 +252,27 @@ public actor UpdateRunner {
             return (.warning(message: "Multiple copies installed: \(pathList)"), "post-check: multiple copies: \(pathList)")
         }
         return (.done, nil)
+    }
+}
+
+/// Serialises the streamed "running" snapshots and the final write of one item log: after `finish` no snapshot is written.
+final class LogStream: @unchecked Sendable {
+    private let lock = NSLock()
+    private let log: ItemLog
+    private var finished = false
+    init(log: ItemLog) { self.log = log }
+
+    func snapshot(stdout: String, stderr: String) {
+        lock.withLock {
+            guard !finished else { return }
+            log.write(result: "running", exitCode: nil, note: nil, stdout: stdout, stderr: stderr)
+        }
+    }
+
+    func finish(result: String, exitCode: Int32?, note: String?, stdout: String, stderr: String) {
+        lock.withLock {
+            finished = true
+            log.write(result: result, exitCode: exitCode, note: note, stdout: stdout, stderr: stderr)
+        }
     }
 }

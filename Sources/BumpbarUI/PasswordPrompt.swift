@@ -51,31 +51,30 @@ public struct PasswordPromptView: View {
     public init(model: PasswordPromptModel) { self.model = model }
 
     private var t: Theme { Theme(scheme: scheme) }
-    private static let ink = Color(red: 29 / 255, green: 29 / 255, blue: 31 / 255)
-    private static let soft = Color(red: 74 / 255, green: 74 / 255, blue: 79 / 255)
-    private static let gray = Color(red: 110 / 255, green: 110 / 255, blue: 115 / 255)
 
     public var body: some View {
         VStack(spacing: 0) {
             icon.padding(.bottom, 10)
             Text("\(model.itemName) needs your Mac password to update")
-                .font(.ui(13, .bold)).foregroundStyle(Self.ink).multilineTextAlignment(.center)
+                .font(.ui(13, .bold)).foregroundStyle(t.pwTitle).multilineTextAlignment(.center)
                 .lineSpacing(0).fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity)
                 .frame(minHeight: 16)
                 .measured("pw-title", fontSize: 13)
                 .padding(.bottom, 6)
-            Text(model.detail).font(.ui(11)).foregroundStyle(Self.soft).multilineTextAlignment(.center)
+            Text(model.detail).font(.ui(11)).foregroundStyle(t.pwText).multilineTextAlignment(.center)
                 .lineSpacing(Self.detailSpacing).fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity)
                 .measured("pw-text", fontSize: 11)
                 .padding(.bottom, 12)
             field.padding(.bottom, 6)
             if model.wrongPassword {
-                Text("Wrong password. Try again.").font(.ui(11)).foregroundStyle(t.red).line(13)
-                    .frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 4)
+                Text("Wrong password. Try again.").font(.ui(11)).foregroundStyle(t.pwWrong).line(13)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .measured("pw-wrong", fontSize: 11)
+                    .padding(.bottom, 4)
             }
-            Text("User: \(model.userName)").font(.ui(11)).foregroundStyle(Self.gray).line(13)
+            Text("User: \(model.userName)").font(.ui(11)).foregroundStyle(t.pwUser).line(13)
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 14)
             HStack(spacing: 8) {
                 dialogButton("Cancel", primary: false, key: "pw-cancel") { model.cancel() }.keyboardShortcut(.cancelAction)
@@ -84,7 +83,7 @@ public struct PasswordPromptView: View {
         }
         .padding(.top, 20).padding(.horizontal, 16).padding(.bottom, 16)
         .frame(width: 300)
-        .background(solid ? Color(.sRGB, red: 236 / 255, green: 236 / 255, blue: 236 / 255, opacity: 0.98) : .clear)
+        .background(solid ? t.pwBg : .clear)
         .clipShape(RoundedRectangle(cornerRadius: 14))
         .measured("pw-dialog")
         .onAppear { focused = true }
@@ -99,7 +98,7 @@ public struct PasswordPromptView: View {
             Image(systemName: "arrow.down.circle").font(.system(size: 28, weight: .regular)).foregroundStyle(.white)
             ZStack {
                 Circle().fill(.white).shadow(color: .black.opacity(0.3), radius: 1.5, y: 1)
-                Image(systemName: "lock.fill").font(.system(size: 11, weight: .semibold)).foregroundStyle(Self.ink)
+                Image(systemName: "lock.fill").font(.system(size: 11, weight: .semibold)).foregroundStyle(t.pwLockInk)
             }
             .frame(width: 24, height: 24)
             .offset(x: 28 + 6 - 12, y: 28 + 6 - 12)
@@ -110,27 +109,27 @@ public struct PasswordPromptView: View {
     private var field: some View {
         Group {
             if snapshot {
-                Text(String(repeating: "•", count: max(model.text.count, 8))).font(.ui(13)).foregroundStyle(Self.ink).tracking(2).line(16)
+                Text(String(repeating: "•", count: max(model.text.count, 8))).font(.ui(13)).foregroundStyle(t.pwFieldText).tracking(2).line(16)
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 SecureField("Password", text: $model.text).textFieldStyle(.plain).font(.ui(13))
-                    .foregroundStyle(Self.ink).focused($focused).frame(height: 16)
+                    .foregroundStyle(t.pwFieldText).focused($focused).frame(height: 16)
                     .onSubmit { model.submit() }
             }
         }
         .padding(.vertical, 5).padding(.horizontal, 8)
-        .background(Color.white, in: RoundedRectangle(cornerRadius: 6))
-        .background(RoundedRectangle(cornerRadius: 9).fill(t.accent.opacity(0.45)).padding(-3))
-        .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.black.opacity(0.2), lineWidth: 0.5))
+        .background(t.pwFieldBg, in: RoundedRectangle(cornerRadius: 6))
+        .background(RoundedRectangle(cornerRadius: 9).fill(t.pwFieldRing).padding(-3))
+        .overlay(RoundedRectangle(cornerRadius: 6).stroke(t.pwFieldBorder, lineWidth: 0.5))
         .measured("pw-field", fontSize: 13)
     }
 
     private func dialogButton(_ title: String, primary: Bool, key: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title).font(.ui(13, .medium)).foregroundStyle(primary ? .white : Self.ink).line(16)
+            Text(title).font(.ui(13, .medium)).foregroundStyle(primary ? .white : t.pwCancelText).line(16)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 5)
-                .background(primary ? t.accent : Color.black.opacity(0.08), in: RoundedRectangle(cornerRadius: 7))
+                .background(primary ? t.accent : t.pwCancelBg, in: RoundedRectangle(cornerRadius: 7))
         }
         .buttonStyle(.plain)
         .measured(key, fontSize: 13)

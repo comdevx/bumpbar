@@ -392,6 +392,7 @@ struct QAOpenTests {
         #expect(QAOpen.parse(["/x/Bumpbar", "--qa-open", "log"]) == .log)
         #expect(QAOpen.parse(["/x/Bumpbar", "--qa-open", "log-long"]) == .logLong)
         #expect(QAOpen.parse(["/x/Bumpbar", "--qa-open", "log-switch"]) == .logSwitch)
+        #expect(QAOpen.parse(["/x/Bumpbar", "--qa-open", "log-retry"]) == .logRetry)
         #expect(QAOpen.parse(["/x/Bumpbar", "--qa-open", "password-preview"]) == .passwordPreview)
         #expect(QAOpen.parse(["/x/Bumpbar", "--qa-open", "password-wrong"]) == .passwordWrong)
         #expect(QAOpen.parse(["/x/Bumpbar", "--qa-open", "popover-state=many"]) == .popover(first: .many, then: nil))

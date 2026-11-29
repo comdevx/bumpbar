@@ -1,11 +1,24 @@
 import SwiftUI
 
+/// What the log window's footer offers for the shown attempt (frame 12).
+public enum LogRetryState: Equatable, Sendable {
+    /// "Retry" is enabled.
+    case available
+    /// A run of this item is going: disabled "Updating…" button with a spinner.
+    case running
+    /// A run or check is in progress: disabled "Retry" with "Another run is in progress."
+    case blocked
+    /// Nothing to retry (the attempt is Done); `previous` is the short result of the attempt before the retry.
+    case hidden(previous: String?)
+}
+
 public struct LogView: View {
     public let content: LogContent
     public var onCopyLog: () -> Void = {}
     public var onCopyCommand: () -> Void = {}
     public var onReveal: () -> Void = {}
     public var onRetry: () -> Void = {}
+    public var retry: LogRetryState = .available
     @State private var filter: String
     @State private var errorsOnly: Bool
     @Environment(\.colorScheme) private var scheme
@@ -13,8 +26,8 @@ public struct LogView: View {
 
     public init(content: LogContent, filter: String = "", errorsOnly: Bool = false,
                 onCopyLog: @escaping () -> Void = {}, onCopyCommand: @escaping () -> Void = {},
-                onReveal: @escaping () -> Void = {}, onRetry: @escaping () -> Void = {}) {
-        self.content = content
+                onReveal: @escaping () -> Void = {}, onRetry: @escaping () -> Void = {}, retry: LogRetryState = .available) {
+        self.content = content; self.retry = retry
         _filter = State(initialValue: filter); _errorsOnly = State(initialValue: errorsOnly)
         self.onCopyLog = onCopyLog; self.onCopyCommand = onCopyCommand; self.onReveal = onReveal; self.onRetry = onRetry
     }
@@ -36,18 +49,33 @@ public struct LogView: View {
             metaRow("Source") { value(content.source) }
             metaRow("Command") { value(content.command).measured("log-cmd", fontSize: 11.5) }
             metaRow("Started") { value(content.started) }
-            metaRow("Result") {
-                Text(content.result).font(.ui(11.5, content.isFailure ? .semibold : .regular))
-                    .foregroundStyle(content.isFailure ? t.logError : t.fg).line(13).fixedSize()
-                    .measured("log-result", fontSize: 11.5)
-                    .frame(height: 15, alignment: .top)
-            }
+            metaRow("Result") { resultValue.frame(height: 15, alignment: .top) }
         }
         .padding(.vertical, 10).padding(.horizontal, 16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.bottom, 1)
         .overlay(alignment: .bottom) { Separator(color: t.boxSep) }
         .measured("log-meta")
+    }
+
+    @ViewBuilder private var resultValue: some View {
+        if content.outcome == .running {
+            HStack(spacing: 5) {
+                SpinnerArc(size: 12, lineWidth: 1.6).foregroundStyle(t.fg2)
+                Text(content.result).font(.ui(11.5)).foregroundStyle(t.fg2).line(13).fixedSize()
+            }
+            .measured("log-result", fontSize: 11.5)
+        } else {
+            let color: Color = switch content.outcome {
+            case .done: t.logOk
+            case .warning: t.logWarn
+            default: content.isFailure ? t.logError : t.fg
+            }
+            let bold = content.isFailure || content.outcome == .done || content.outcome == .warning
+            Text(content.result).font(.ui(11.5, bold ? .semibold : .regular))
+                .foregroundStyle(color).line(13).fixedSize()
+                .measured("log-result", fontSize: 11.5)
+        }
     }
 
     private func metaRow<V: View>(_ label: String, @ViewBuilder _ v: () -> V) -> some View {
@@ -120,6 +148,10 @@ public struct LogView: View {
                 ScrollViewReader { proxy in
                     ScrollView { column }
                         .onAppear { if let firstError { proxy.scrollTo(firstError, anchor: .center) } }
+                        // A running attempt: follow the newest output.
+                        .onChange(of: content.lines.count) { _, _ in
+                            if content.outcome == .running, let last = content.lines.last { proxy.scrollTo(last.id, anchor: .bottom) }
+                        }
                 }
                 .frame(height: 300)
             }
@@ -134,8 +166,24 @@ public struct LogView: View {
             PillButton(title: "Copy command", kind: .outlined, lineHeight: 15) { onCopyCommand() }.measured("log-copy-cmd", fontSize: 12)
             PillButton(title: "Show in Finder", kind: .outlined, lineHeight: 15) { onReveal() }.measured("log-reveal", fontSize: 12)
             Spacer(minLength: 0)
-            PrimaryButton(title: "Retry", lineHeight: 16) { onRetry() }.measured("log-retry", fontSize: 13)
+            switch retry {
+            case .available:
+                PrimaryButton(title: "Retry", lineHeight: 16) { onRetry() }.measured("log-retry", fontSize: 13)
+            case .running:
+                PrimaryButton(title: "Updating…", enabled: false, busy: true, lineHeight: 16) {}.measured("log-retry", fontSize: 13)
+            case .blocked:
+                Text("Another run is in progress.").font(.ui(11.5)).foregroundStyle(t.fg2).line(14).fixedSize()
+                    .measured("log-note", fontSize: 11.5)
+                PrimaryButton(title: "Retry", enabled: false, lineHeight: 16) {}.measured("log-retry", fontSize: 13)
+            case .hidden(let previous):
+                if let previous {
+                    Text("Previous attempt: \(previous)").font(.ui(11.5)).foregroundStyle(t.fg2).line(14).fixedSize()
+                        .measured("log-note", fontSize: 11.5)
+                }
+            }
         }
+        // The footer keeps the height of the Retry button in every state (no button when Done), so the window never resizes.
+        .frame(minHeight: 24)
         .padding(.vertical, 10).padding(.horizontal, 12)
         .padding(.top, 1)
         .overlay(alignment: .top) { Separator(color: t.boxSep) }

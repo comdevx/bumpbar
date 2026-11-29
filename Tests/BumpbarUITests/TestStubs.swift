@@ -71,8 +71,15 @@ final class StubSystem: SystemActions, @unchecked Sendable {
 }
 
 final class StubLogReader: LogReading, @unchecked Sendable {
-    var files: [String: String] = [:]
-    func read(path: String) -> String? { files[path] }
+    private let lock = NSLock()
+    private var storage: [String: String] = [:]
+    /// Thread-safe: tests change files while the model's follow loop reads them.
+    var files: [String: String] {
+        get { lock.withLock { storage } }
+        set { lock.withLock { storage = newValue } }
+    }
+    func set(_ path: String, _ text: String) { lock.withLock { storage[path] = text } }
+    func read(path: String) -> String? { lock.withLock { storage[path] } }
     func modificationDate(path: String) -> Date? { nil }
 }
 

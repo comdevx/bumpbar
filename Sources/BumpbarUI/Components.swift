@@ -67,6 +67,8 @@ struct LinkButton: View {
 struct PrimaryButton: View {
     let title: String
     var enabled = true
+    /// Spinner before the title (a running action).
+    var busy = false
     var fill: Color? = nil
     var verticalPadding: CGFloat = 4
     var horizontalPadding: CGFloat = 12
@@ -76,8 +78,11 @@ struct PrimaryButton: View {
     var body: some View {
         let t = Theme(scheme: scheme)
         Button(action: action) {
-            Text(title).font(.ui(13, .medium)).foregroundStyle(.white)
-                .line(lineHeight).fixedSize()
+            HStack(spacing: 6) {
+                if busy { SpinnerArc(size: 12, lineWidth: 1.6) }
+                Text(title).font(.ui(13, .medium)).line(lineHeight).fixedSize()
+            }
+                .foregroundStyle(.white)
                 .padding(.horizontal, horizontalPadding).padding(.vertical, verticalPadding)
                 .background(fill ?? t.accent, in: RoundedRectangle(cornerRadius: 6))
                 .opacity(enabled ? 1 : 0.45)

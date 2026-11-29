@@ -13,12 +13,13 @@
     frame: #f-settings .win        settings window (language default English)
     frame: #f-icons .bars          menu bar icon states
     frame: #f-log .win             log window opened by "View log"
-    frame: #f-password .alert      sudo password prompt (askpass helper)
+    frame: #f-password .alert      sudo password prompt (askpass helper); .alert.dark = dark appearance (task 13, proposal)
     frame: #f-many .pop            37 updates: filter, collapsed groups, show more
     frame: #f-selfupdate .pop      a newer Bumpbar release exists on GitHub (task 10)
     frame: #f-version-a .win       option A: version line at the bottom of Settings (task 10)
     frame: #f-version-b .popwrap   option B: version as the first line of the gear menu (task 10)
     frame: #f-version-c .pop       option C: version always shown where the new-version banner sits (task 10)
+    frame: #f-retry .win           Retry from the log window: before, running, done, blocked (task 13, proposal)
   Task 10 (owner chose 11C on 2026-11-27): every popover frame shows the version line under the header;
   frame 10 shows the blue notice in its place.
   Data below is the real state of this Mac on 2026-11-26 after `brew upgrade`.
@@ -221,6 +222,14 @@
   .lfind .box.off { background: #fff; box-shadow: 0 0 0 0.5px rgba(0,0,0,.35); }
   .lfoot { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-top: 0.5px solid rgba(0,0,0,.1); }
   .lfoot .btn { background: #fff; box-shadow: 0 0 0 0.5px rgba(0,0,0,.2), 0 1px 1px rgba(0,0,0,.06); }
+  /* frame 12: Retry from the log window */
+  .lmeta .ok { color: #248a3d; font-weight: 600; font-family: var(--font); }
+  .lmeta .warn { color: #c93400; font-weight: 600; font-family: var(--font); }
+  .lmeta .run { color: #6e6e73; font-family: var(--font); display: inline-flex; align-items: center; gap: 5px; }
+  .lmeta .run svg, .primary svg { width: 12px; height: 12px; }
+  .primary.busy { display: inline-flex; align-items: center; gap: 6px; }
+  .lfoot .lnote { font-size: 11.5px; color: #6e6e73; }
+  .lfoot { min-height: 45px; }  /* same height with or without the Retry button: the window never resizes (12C) */
 
   /* ---------- password dialog (askpass helper) ---------- */
   .alert {
@@ -238,6 +247,15 @@
   .alert-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .alert-btns .b { border-radius: 7px; padding: 5px 0; font-size: 13px; font-weight: 500; background: rgba(0,0,0,.08); }
   .alert-btns .b.def { background: var(--accent); color: #fff; }
+  /* frame 8 dark: system dark appearance (task 13) */
+  .alert.dark { background: rgba(40, 40, 44, 0.98); color: #f5f5f7; box-shadow: 0 0 0 0.5px rgba(255,255,255,.12), 0 20px 50px rgba(0,0,0,.5); }
+  .alert.dark .alert-text { color: #c8c8cd; }
+  .alert.dark .alert-field { background: #1e1e20; color: #f5f5f7; box-shadow: 0 0 0 3px rgba(10,132,255,.55), 0 0 0 0.5px rgba(255,255,255,.25); }
+  .alert.dark .alert-user { color: #98989d; }
+  .alert.dark .alert-wrong { color: #ff6961; }
+  .alert.dark .alert-btns .b { background: rgba(255,255,255,.12); color: #f5f5f7; }
+  .alert.dark .alert-btns .b.def { background: var(--accent); color: #fff; }
+  .alert-wrong { font-size: 11px; color: #ff453a; text-align: left; margin-bottom: 4px; }
 
   /* ---------- many updates: filter, collapsible groups, show-more ---------- */
   .filter { margin: 0 12px 8px 14px; background: var(--btn-bg); border-radius: 6px; padding: 4px 8px; font-size: 12px; color: var(--fg2); display: flex; align-items: center; gap: 6px; }
@@ -699,6 +717,25 @@ npm error A complete log of this run can be found in: ~/.npm/_logs/2026-11-26T02
       <div class="alert-user">User: jane</div>
       <div class="alert-btns"><span class="b" data-m="pw-cancel">Cancel</span><span class="b def" data-m="pw-ok">OK</span></div>
     </div>
+    <p style="margin-top:14px">Dark appearance (task 13, proposal): the panel follows the system appearance like the other windows. Today it keeps the light text and white field on a dark panel.</p>
+    <div class="alert dark" data-m="pw-dialog-dark">
+      <div class="alert-icon"><svg><use href="#i-down"/></svg><span class="lk"><svg><use href="#i-lock"/></svg></span></div>
+      <div class="alert-title" data-m="pw-title">Telegram needs your Mac password to update</div>
+      <div class="alert-text" data-m="pw-text">Telegram updates with administrator rights (sudo). Bumpbar passes the password to sudo and does not store it.</div>
+      <div class="alert-field" data-m="pw-field">••••••••</div>
+      <div class="alert-user">User: jane</div>
+      <div class="alert-btns"><span class="b" data-m="pw-cancel">Cancel</span><span class="b def" data-m="pw-ok">OK</span></div>
+    </div>
+    <p style="margin-top:14px">Dark, after a wrong password:</p>
+    <div class="alert dark" data-m="pw-dialog-dark-wrong">
+      <div class="alert-icon"><svg><use href="#i-down"/></svg><span class="lk"><svg><use href="#i-lock"/></svg></span></div>
+      <div class="alert-title" data-m="pw-title">Telegram needs your Mac password to update</div>
+      <div class="alert-text" data-m="pw-text">Telegram updates with administrator rights (sudo). Bumpbar passes the password to sudo and does not store it.</div>
+      <div class="alert-field" data-m="pw-field">&nbsp;</div>
+      <div class="alert-wrong" data-m="pw-wrong">Wrong password. Try again.</div>
+      <div class="alert-user">User: jane</div>
+      <div class="alert-btns"><span class="b" data-m="pw-cancel">Cancel</span><span class="b def" data-m="pw-ok">OK</span></div>
+    </div>
   </section>
 
   <!-- ============ 6. menu bar icon states ============ -->
@@ -894,6 +931,106 @@ npm error A complete log of this run can be found in: ~/.npm/_logs/2026-11-26T02
           <div class="empty-title">Everything is up to date</div>
           <div class="empty-sub">Homebrew · App Store · npm · pnpm · Rust · uv · macOS</div>
         </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 12. Retry from the log window ============ -->
+  <section class="state" id="f-retry">
+    <h2>12. Retry from the log window</h2>
+    <p>Today "Retry" starts the update but the window keeps showing the old log, so nothing seems to happen. Proposed: the window follows the new attempt.</p>
+    <p style="margin-top:14px">12A. Before: the old attempt (unchanged from today).</p>
+    <div class="win logwin" data-m="rt-before">
+      <div class="win-bar"><div class="lights"><i></i><i></i><i></i></div><div class="win-title">Telegram: update warning</div></div>
+      <dl class="lmeta">
+        <dt>Source</dt><dd>App Store</dd>
+        <dt>Command</dt><dd>/usr/bin/sudo -A /opt/homebrew/bin/mas update 747648890</dd>
+        <dt>Started</dt><dd>2026-11-29 09:26:06 · 30 min</dd>
+        <dt>Result</dt><dd><span class="warn">Warning: Timed out after 1800 s; it may still be running</span></dd>
+      </dl>
+      <div class="lfind">
+        <span class="search">Filter</span>
+        <span class="chk"><span class="box off"></span>Errors only</span>
+      </div>
+<pre class="lbody"><span class="cmd">$ /usr/bin/sudo -A /opt/homebrew/bin/mas update 747648890</span>
+==> Downloading Telegram (13.2.0)
+<span class="err hl">Sorry, try again.</span></pre>
+      <div class="lfoot">
+        <button class="btn">Copy log</button>
+        <button class="btn">Copy command</button>
+        <button class="btn">Show in Finder</button>
+        <span class="fspacer"></span>
+        <button class="primary">Retry</button>
+      </div>
+    </div>
+    <p style="margin-top:14px">12B. Right after Retry: the window switches to the new attempt's log at once and shows its output as it arrives. Retry turns into a disabled "Updating…" with a spinner. The password panel opens on top as usual when sudo asks.</p>
+    <div class="win logwin" data-m="rt-running">
+      <div class="win-bar"><div class="lights"><i></i><i></i><i></i></div><div class="win-title" data-m="log-title">Telegram: updating</div></div>
+      <dl class="lmeta" data-m="log-meta">
+        <dt>Source</dt><dd>App Store</dd>
+        <dt>Command</dt><dd data-m="log-cmd">/usr/bin/sudo -A /opt/homebrew/bin/mas update 747648890</dd>
+        <dt>Started</dt><dd>2026-11-29 16:58:48 · running</dd>
+        <dt>Result</dt><dd><span class="run" data-m="log-result"><svg class="spin"><use href="#i-spin"/></svg>Updating…</span></dd>
+      </dl>
+      <div class="lfind">
+        <span class="search">Filter</span>
+        <span class="chk"><span class="box off"></span>Errors only</span>
+      </div>
+<pre class="lbody" data-m="log-body"><span class="cmd">$ /usr/bin/sudo -A /opt/homebrew/bin/mas update 747648890</span>
+==> Downloading Telegram (13.2.0)</pre>
+      <div class="lfoot" data-m="log-actions">
+        <button class="btn" data-m="log-copy">Copy log</button>
+        <button class="btn" data-m="log-copy-cmd">Copy command</button>
+        <button class="btn" data-m="log-reveal">Show in Finder</button>
+        <span class="fspacer"></span>
+        <button class="primary busy" disabled data-m="log-retry"><svg class="spin"><use href="#i-spin"/></svg>Updating…</button>
+      </div>
+    </div>
+    <p style="margin-top:14px">12C. Finished: the new result and the full new log. A Done item has nothing to retry, so the button is gone and a note says what happened before. A failure or warning keeps "Retry".</p>
+    <div class="win logwin" data-m="rt-done">
+      <div class="win-bar"><div class="lights"><i></i><i></i><i></i></div><div class="win-title" data-m="log-title">Telegram: updated</div></div>
+      <dl class="lmeta" data-m="log-meta">
+        <dt>Source</dt><dd>App Store</dd>
+        <dt>Command</dt><dd data-m="log-cmd">/usr/bin/sudo -A /opt/homebrew/bin/mas update 747648890</dd>
+        <dt>Started</dt><dd>2026-11-29 16:58:48 · 41 s</dd>
+        <dt>Result</dt><dd><span class="ok" data-m="log-result">Done</span></dd>
+      </dl>
+      <div class="lfind">
+        <span class="search">Filter</span>
+        <span class="chk"><span class="box off"></span>Errors only</span>
+      </div>
+<pre class="lbody" data-m="log-body"><span class="cmd">$ /usr/bin/sudo -A /opt/homebrew/bin/mas update 747648890</span></pre>
+      <div class="lfoot" data-m="log-actions">
+        <button class="btn" data-m="log-copy">Copy log</button>
+        <button class="btn" data-m="log-copy-cmd">Copy command</button>
+        <button class="btn" data-m="log-reveal">Show in Finder</button>
+        <span class="fspacer"></span>
+        <span class="lnote" data-m="log-note">Previous attempt: Warning (timed out)</span>
+      </div>
+    </div>
+    <p style="margin-top:14px">12D. Retry cannot start because another update run or a check is in progress: the button is disabled and a note says why (today it silently does nothing).</p>
+    <div class="win logwin" data-m="rt-blocked">
+      <div class="win-bar"><div class="lights"><i></i><i></i><i></i></div><div class="win-title" data-m="log-title">Telegram: update warning</div></div>
+      <dl class="lmeta" data-m="log-meta">
+        <dt>Source</dt><dd>App Store</dd>
+        <dt>Command</dt><dd data-m="log-cmd">/usr/bin/sudo -A /opt/homebrew/bin/mas update 747648890</dd>
+        <dt>Started</dt><dd>2026-11-29 09:26:06 · 30 min</dd>
+        <dt>Result</dt><dd><span class="warn" data-m="log-result">Warning: Timed out after 1800 s; it may still be running</span></dd>
+      </dl>
+      <div class="lfind">
+        <span class="search">Filter</span>
+        <span class="chk"><span class="box off"></span>Errors only</span>
+      </div>
+<pre class="lbody" data-m="log-body"><span class="cmd">$ /usr/bin/sudo -A /opt/homebrew/bin/mas update 747648890</span>
+==> Downloading Telegram (13.2.0)
+<span class="err hl">Sorry, try again.</span></pre>
+      <div class="lfoot" data-m="log-actions">
+        <button class="btn" data-m="log-copy">Copy log</button>
+        <button class="btn" data-m="log-copy-cmd">Copy command</button>
+        <button class="btn" data-m="log-reveal">Show in Finder</button>
+        <span class="fspacer"></span>
+        <span class="lnote" data-m="log-note">Another run is in progress.</span>
+        <button class="primary" disabled data-m="log-retry">Retry</button>
       </div>
     </div>
   </section>

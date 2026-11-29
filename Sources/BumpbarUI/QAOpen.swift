@@ -15,6 +15,8 @@ public enum QAOpen {
         case logLong
         /// Log window whose log is swapped for one with a short command after 5 s and back after 10 s.
         case logSwitch
+        /// Log window stepping through frame 12 every `logStepSeconds`: before, running, done, blocked.
+        case logRetry
         /// The password panel with a stub model.
         case passwordPreview
         /// The password panel; "Wrong password" line switched on after 1 s and off again after 6 s.
@@ -28,6 +30,7 @@ public enum QAOpen {
     }
 
     public static let popoverStepSeconds = 12.0
+    public static let logStepSeconds = 6.0
 
     /// The target requested by `arguments`, or nil. The value must follow the flag directly and match exactly.
     public static func parse(_ arguments: [String]) -> Target? {
@@ -39,6 +42,7 @@ public enum QAOpen {
         case "log": return .log
         case "log-long": return .logLong
         case "log-switch": return .logSwitch
+        case "log-retry": return .logRetry
         case "password-preview": return .passwordPreview
         case "password-wrong": return .passwordWrong
         default: break
@@ -141,6 +145,24 @@ enum QAFixtures {
             title: "playwright: update failed", source: "npm global", command: command,
             started: "2026-11-26 09:05:12 · 14.2 s", result: "Failed, exit code 243", isFailure: true,
             lines: lines.enumerated().map { LogLine(id: $0.offset, text: $0.element.0, kind: $0.element.1) })
+    }
+
+    /// Frame 12: a Telegram App Store update that timed out (Warning), its running retry, and the finished retry.
+    static func retryLogs() -> (before: LogContent, running: LogContent, done: LogContent) {
+        let command = "/usr/bin/sudo -A /opt/homebrew/bin/mas update 747648890"
+        func lines(_ texts: [(String, LogLine.Kind)]) -> [LogLine] { texts.enumerated().map { LogLine(id: $0.offset, text: $0.element.0, kind: $0.element.1) } }
+        let head: [(String, LogLine.Kind)] = [("$ \(command)", .command), ("==> Downloading Telegram (13.2.0)", .plain)]
+        var before = LogContent(title: "Telegram: update warning", source: "App Store", command: command, started: "2026-11-29 09:26:06 · 30 min",
+                                result: "Warning: Timed out after 1800 s; it may still be running", isFailure: false,
+                                lines: lines(head + [("Sorry, try again.", .error)]), itemID: telegram.id, logPath: "/tmp/bumpbar-qa-retry-before.log", outcome: .warning)
+        before.itemID = telegram.id
+        var running = before.startingRetry(at: Date())
+        running.lines = lines(head); running.logPath = "/tmp/bumpbar-qa-retry-after.log"
+        var done = running
+        done.title = "Telegram: updated"; done.result = "Done"; done.outcome = .done
+        done.started = running.started.replacingOccurrences(of: "running", with: "41 s")
+        done.lines = lines([("$ \(command)", .command)])
+        return (before, running, done)
     }
 
     @MainActor static func passwordModel() -> PasswordPromptModel {

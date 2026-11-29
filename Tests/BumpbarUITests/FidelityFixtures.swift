@@ -133,6 +133,11 @@ enum Fixtures {
             lines: lines.enumerated().map { LogLine(id: $0.offset, text: $0.element.0, kind: $0.element.1) })
     }
 
+    /// Frame 8, dark variants: the Telegram panel, optionally after a wrong password.
+    static func passwordDark(wrong: Bool = false) -> PasswordPromptModel {
+        PasswordPromptModel(itemName: "Telegram", wrongPassword: wrong, userName: "jane")
+    }
+
     static func password() -> PasswordPromptModel {
         PasswordPromptModel(
             itemName: "ZeroTier One", userName: "jane",

@@ -32,11 +32,19 @@ public struct RunOptions: Sendable {
     /// pipes to close before reporting `stillRunning`.
     public var onTimeout: (@Sendable () -> Bool)?
     public var timeoutEscalationWait: TimeInterval
+    /// Called with the output captured so far (stdout, stderr) while the command runs, at most once per
+    /// `outputInterval` and only when something new arrived. Never called after the run returned. Runs on a
+    /// background queue; the callback must be thread-safe and quick.
+    public var onOutput: (@Sendable (_ stdout: String, _ stderr: String) -> Void)?
+    public var outputInterval: TimeInterval
 
-    public init(onSpawn: (@Sendable (pid_t) -> Void)? = nil, onTimeout: (@Sendable () -> Bool)? = nil, timeoutEscalationWait: TimeInterval = 60) {
+    public init(onSpawn: (@Sendable (pid_t) -> Void)? = nil, onTimeout: (@Sendable () -> Bool)? = nil, timeoutEscalationWait: TimeInterval = 60,
+                onOutput: (@Sendable (_ stdout: String, _ stderr: String) -> Void)? = nil, outputInterval: TimeInterval = 1) {
         self.onSpawn = onSpawn
         self.onTimeout = onTimeout
         self.timeoutEscalationWait = timeoutEscalationWait
+        self.onOutput = onOutput
+        self.outputInterval = outputInterval
     }
 }
 
@@ -245,6 +253,26 @@ public struct ProcessRunner: CommandRunner {
 
         let escalationDeadline = Mutable<DispatchTime?>(nil)
 
+        // Streaming: snapshots of the captured output while the command runs (only when something changed).
+        var streamTimer: DispatchSourceTimer?
+        if let onOutput = options.onOutput {
+            let interval = max(0.01, options.outputInterval)
+            let seen = Mutable<Int>(0)
+            let source = DispatchSource.makeTimerSource(queue: DispatchQueue.global())
+            source.schedule(deadline: .now() + interval, repeating: interval)
+            source.setEventHandler {
+                guard !state.readersDone else { return }
+                let out = state.stdout, err = state.stderr
+                let size = out.count + err.count
+                guard size != seen.get() else { return }
+                seen.set(size)
+                onOutput(String(decoding: out, as: UTF8.self), String(decoding: err, as: UTF8.self))
+            }
+            source.resume()
+            streamTimer = source
+        }
+        let streamTimerBox = Mutable<DispatchSourceTimer?>(streamTimer)
+
         // Timeout: signal the whole group even if the leader is already gone (leftovers hold the pipes).
         let timer = DispatchWorkItem {
             guard !state.readersDone else { return }
@@ -290,6 +318,7 @@ public struct ProcessRunner: CommandRunner {
                 let stillRunning = handledByHook.isSet && (!leaderDone || !pipesClosed)
                 state.markReadersDone()
                 timer.cancel()
+                streamTimerBox.get()?.cancel()
                 // The grace period of a plain timeout kill is honoured before the group is closed.
                 if state.timedOut, !handledByHook.isSet, let deadline = escalationDeadline.get() {
                     if deadline > .now() {

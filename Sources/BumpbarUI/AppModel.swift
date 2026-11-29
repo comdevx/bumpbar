@@ -79,6 +79,11 @@ public final class AppModel {
     @ObservationIgnored private var scheduleTimer: Timer?
     @ObservationIgnored private var schedulingStarted = false
     @ObservationIgnored private var runTask: Task<Void, Never>?
+    /// Reloads the viewed log from its file while its attempt is running (the runner streams output into it).
+    @ObservationIgnored private var logFollowTask: Task<Void, Never>?
+    @ObservationIgnored private let logPollInterval: TimeInterval
+    /// Set by Retry: the window follows the item's new attempt as soon as its log file exists.
+    @ObservationIgnored private var followRetriedItem = false
 
     // MARK: Check results
     public private(set) var results: [CheckTarget: SourceResult] = [:]
@@ -104,6 +109,9 @@ public final class AppModel {
     // MARK: Views state
     public var filterText = ""
     public private(set) var viewedLog: LogContent?
+    /// Short result of the attempt a Retry replaced ("Warning (timed out)"); shown as "Previous attempt: ..." once the
+    /// retry is Done. Cleared whenever another log is opened.
+    public private(set) var previousAttempt: String?
     public private(set) var expandedMore: Set<UpdateGroup> = []
     public private(set) var expandedMajor: Set<UpdateGroup> = []
 
@@ -136,7 +144,7 @@ public final class AppModel {
         defaults: UserDefaults = .standard, now: @escaping @Sendable () -> Date = { Date() },
         calendar: Calendar = .current,
         notifier: (any Notifying)? = nil, resultsStore: ResultsStore? = nil, runStateStore: RunStateStore? = nil,
-        loginItem: (any LoginItemControlling)? = nil, wakeDelay: TimeInterval = 10,
+        loginItem: (any LoginItemControlling)? = nil, wakeDelay: TimeInterval = 10, logPollInterval: TimeInterval = 1,
         releaseFetcher: (any ReleaseFetching)? = nil, appVersion: String = BumpbarCore.version,
         currentMacOSVersion: String = {
             let v = ProcessInfo.processInfo.operatingSystemVersion
@@ -146,7 +154,7 @@ public final class AppModel {
         self.checker = checker; self.runner = runner; self.system = system; self.logReader = logReader
         self.defaults = defaults; self.now = now; self.calendar = calendar; self.currentMacOSVersion = currentMacOSVersion
         self.notifier = notifier; self.resultsStore = resultsStore; self.runStateStore = runStateStore
-        self.loginItem = loginItem; self.wakeDelay = wakeDelay
+        self.loginItem = loginItem; self.wakeDelay = wakeDelay; self.logPollInterval = logPollInterval
         self.releaseFetcher = releaseFetcher; self.appVersion = appVersion
         dismissedUpdateVersion = defaults.string(forKey: Keys.dismissedAppUpdate)
         openAtLogin = loginItem.map { $0.status == .enabled } ?? defaults.object(forKey: Keys.openAtLogin) as? Bool ?? false
@@ -590,6 +598,7 @@ public final class AppModel {
         case .runStarted(let items): runItems = items
         case .itemChanged(let st):
             if let i = runItems.firstIndex(where: { $0.id == st.id }) { runItems[i] = st }
+            if followRetriedItem, st.id == viewedLog?.itemID, let path = st.logPath { reloadViewedLog(path: path) }
             if case .failed = st.status { loadTail(st) }
         case .runFinished: break
         }
@@ -611,6 +620,7 @@ public final class AppModel {
         if skipped > 0 { parts.append("\(skipped) skipped") }
         runNote = parts.joined(separator: " · ") + (summary.stopped ? " · stopped" : "")
         isRunning = false; stopRequested = false; runFinished = true
+        reloadViewedLog(path: followRetriedItem ? summary.items.first { $0.id == viewedLog?.itemID }?.logPath : nil)
         persistResults()
     }
 
@@ -639,17 +649,63 @@ public final class AppModel {
         guard let st = runItems.first(where: { $0.id == itemID }), let path = st.logPath,
               let text = logReader.read(path: path),
               let content = LogParser.parse(text, itemID: itemID, path: path, modified: logReader.modificationDate(path: path)) else { return }
+        previousAttempt = nil; followRetriedItem = false
         viewedLog = content
+        if content.outcome == .running { followViewedLog() }
     }
 
-    public func closeLog() { viewedLog = nil }
+    public func closeLog() { viewedLog = nil; previousAttempt = nil; followRetriedItem = false }
+
+    /// What the log window's footer shows for the viewed attempt (frame 12). A Done attempt has nothing to retry; while a
+    /// run or a check is in progress Retry is shown disabled with a reason, instead of doing nothing.
+    public var logRetry: LogRetryState {
+        guard let v = viewedLog else { return .hidden(previous: nil) }
+        switch v.outcome {
+        case .running: return .running
+        case .done: return .hidden(previous: previousAttempt)
+        default: return isBusy ? .blocked : .available
+        }
+    }
+
+    /// Re-reads the viewed log (from `path`, default its own) and keeps following it while the attempt runs.
+    private func reloadViewedLog(path: String? = nil) {
+        guard let v = viewedLog, let id = v.itemID, let p = path ?? v.logPath,
+              let text = logReader.read(path: p),
+              let c = LogParser.parse(text, itemID: id, path: p, modified: logReader.modificationDate(path: p)) else { return }
+        if c != v { viewedLog = c }
+        if c.outcome == .running { followViewedLog() }
+    }
+
+    private func followViewedLog() {
+        guard logFollowTask == nil else { return }
+        logFollowTask = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                guard let interval = self?.logPollInterval else { return }
+                try? await Task.sleep(for: .seconds(interval))
+                guard let self else { return }
+                // A stale "running" file of an earlier session (no run active) is not followed forever.
+                guard self.isRunning, self.viewedLog?.outcome == .running else { break }
+                self.reloadViewedLog()
+            }
+            self?.logFollowTask = nil
+        }
+    }
 
     public func copyLog() { if let v = viewedLog { system.copyToPasteboard(v.fullText) } }
     public func copyLogCommand() { if let v = viewedLog { system.copyToPasteboard(v.command) } }
     public func revealLog() { if let p = viewedLog?.logPath { system.revealInFinder(p) } }
+    /// Retry in the log window: the window switches to the new attempt at once (running, no output yet) and follows it
+    /// until it ends. Does nothing while a run or check is in progress (the footer shows that: `logRetry == .blocked`).
     public func retryViewedItem() async {
-        guard let id = viewedLog?.itemID else { return }
+        guard let before = viewedLog, let id = before.itemID, logRetry == .available,
+              let item = item(id: id), item.notifyOnly == nil else { return }
+        previousAttempt = before.shortResult
+        followRetriedItem = true
+        viewedLog = before.startingRetry(at: now())
+        followViewedLog()
         await update(itemID: id)
+        // The run never started (the runner was busy): back to the attempt that was shown.
+        if viewedLog?.logPath == nil, viewedLog?.outcome == .running { viewedLog = before; previousAttempt = nil; followRetriedItem = false }
     }
 
     // MARK: Other actions
@@ -710,5 +766,5 @@ extension AppModel {
         appVersion = running; dismissedUpdateVersion = nil; latestRelease = release
     }
     func qaSetRunNote(_ note: String?) { runNote = note }
-    func qaSetViewedLog(_ content: LogContent?) { viewedLog = content }
+    func qaSetViewedLog(_ content: LogContent?, previous: String? = nil) { viewedLog = content; previousAttempt = previous }
 }

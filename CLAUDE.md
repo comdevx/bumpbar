@@ -15,7 +15,7 @@ Every compile and test goes through the machine queue (`~/.claude/bin/heavy-lock
 | Real read-only check commands through the parsers | `BUMPBAR_INTEGRATION=1` + the test command |
 | Real sudo, cancel and wrong-password paths only (no password needed) | `BUMPBAR_SUDO_INTEGRATION=1` + `swift test --filter Sudo` |
 | Real npm update end to end | `npm install -g ms@2.0.0`, then `BUMPBAR_E2E=1` + the test command, then `npm uninstall -g ms` |
-| Mockup fidelity (10 frames, 2 pt tolerance) | `scripts/fidelity.sh [out-dir]` (default `.build/fidelity`) |
+| Mockup fidelity (15 frames, 2 pt tolerance) | `scripts/fidelity.sh [out-dir]` (default `.build/fidelity`) |
 | Re-render the app icon after editing `Resources/icon/AppIcon.svg` | `scripts/make-icon.sh` (writes `AppIcon.icns`, committed) |
 | Release dmg + checksum in `dist/` (ad hoc signed, not notarized) | pick the version by semver (fix = patch, feature = minor), edit `Models.swift`, `scripts/make-dmg.sh`, then `gh release create v<version> dist/*` |
 | Build, sign ad hoc, install `~/Applications/Bumpbar.app` | `scripts/build-app.sh` (re-execs through heavy-lock, quits the running app first) |
@@ -26,9 +26,11 @@ Owner-present checks (need the real Mac password; never run them without the own
 - `~/Applications/Bumpbar.app/Contents/MacOS/Bumpbar --qa-password-check`: the real app's password
   panel; report in `~/Library/Application Support/Bumpbar/qa-password-check.txt`.
 
-`Bumpbar --qa-open <settings|settings-hint|log|log-long|log-switch|password-preview|password-wrong|popover-state=NAME[>NAME2]>`
+`Bumpbar --qa-open <settings|settings-hint|log|log-long|log-switch|log-retry|password-preview|password-wrong|popover-state=NAME[>NAME2]>`
 opens that window or popover state with fixture content (NAME: list, long, many, updating, finished, empty,
-filter, more, selfupdate; the second state replaces the first after 12 s). Read the real frames with System Events
+filter, more, selfupdate; the second state replaces the first after 12 s; `log-retry` steps through frame 12
+every 6 s: old attempt, running, done with "Previous attempt", blocked; the password panels follow the system
+appearance, check them in light and dark). Read the real frames with System Events
 (`{name, position, size} of every window`); never touches sudo or real data. Quit the running app first.
 
 `BUMPBAR_DEMO_ITEMS=N` launches the app with N made-up npm items and no checks. QA and demo

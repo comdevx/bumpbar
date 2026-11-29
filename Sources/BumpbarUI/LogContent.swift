@@ -9,6 +9,9 @@ public struct LogLine: Equatable, Sendable, Identifiable {
     public init(id: Int, text: String, kind: Kind) { self.id = id; self.text = text; self.kind = kind }
 }
 
+/// How the logged attempt ended; drives the result color, the title and which footer the log window shows.
+public enum LogOutcome: Equatable, Sendable { case running, done, warning, failed, skipped, other }
+
 /// What the log window shows: header fields plus the output, parsed from one per-item log file.
 public struct LogContent: Equatable, Sendable {
     public var title: String
@@ -20,11 +23,48 @@ public struct LogContent: Equatable, Sendable {
     public var lines: [LogLine]
     public var itemID: String?
     public var logPath: String?
+    public var outcome: LogOutcome
 
     public init(title: String, source: String, command: String, started: String, result: String, isFailure: Bool,
-                lines: [LogLine], itemID: String? = nil, logPath: String? = nil) {
+                lines: [LogLine], itemID: String? = nil, logPath: String? = nil, outcome: LogOutcome? = nil) {
         self.title = title; self.source = source; self.command = command; self.started = started
         self.result = result; self.isFailure = isFailure; self.lines = lines; self.itemID = itemID; self.logPath = logPath
+        self.outcome = outcome ?? (isFailure ? .failed : .other)
+    }
+
+    /// Short form of the result for the "Previous attempt: ..." note, e.g. "Warning (timed out)", "Failed (exit 243)".
+    public var shortResult: String {
+        let base: String
+        switch outcome {
+        case .running: return "Running"
+        case .done: return "Done"
+        case .skipped: return "Skipped"
+        case .warning: base = "Warning"
+        case .failed: base = "Failed"
+        case .other: return result.split(whereSeparator: { ":,".contains($0) }).first.map(String.init) ?? result
+        }
+        let lower = result.lowercased()
+        let reason: String?
+        if let r = lower.range(of: "exit code "), case let digits = lower[r.upperBound...].prefix(while: \.isNumber), !digits.isEmpty {
+            reason = "exit \(digits)"
+        } else if lower.contains("timed out") { reason = "timed out" }
+        else if lower.contains("not found") { reason = "tool not found" }
+        else if lower.contains("outdated") { reason = "still outdated" }
+        else if lower.contains("multiple copies") { reason = "multiple copies" }
+        else if lower.contains("unreachable") { reason = "App Store unreachable" }
+        else { reason = nil }
+        return reason.map { "\(base) (\($0))" } ?? base
+    }
+
+    /// The window the moment Retry is pressed, before the new attempt's log file exists: same item, running.
+    public func startingRetry(at date: Date = Date()) -> LogContent {
+        var c = self
+        let name = title.components(separatedBy: ": ").first ?? title
+        c.title = "\(name): updating"
+        c.started = LogParser.formatStarted(ISO8601DateFormatter().string(from: date), end: nil) + " · running"
+        c.result = "Updating…"; c.isFailure = false; c.outcome = .running
+        c.lines = Array(lines.prefix(1)); c.logPath = nil
+        return c
     }
 
     public var fullText: String { lines.map(\.text).joined(separator: "\n") }
@@ -76,18 +116,20 @@ public enum LogParser {
         let lower = rawResult.lowercased()
         let failed = lower.hasPrefix("failed")
         var result = rawResult
-        var verb = lower.hasPrefix("done") ? "done" : (lower.hasPrefix("skipped") ? "skipped" : (failed ? "failed" : (lower.hasPrefix("warning") ? "finished with a warning" : lower)))
+        var verb = lower.hasPrefix("done") ? "updated" : (lower.hasPrefix("skipped") ? "update skipped" : (failed ? "update failed" : (lower.hasPrefix("warning") ? "update warning" : "update \(lower)")))
+        let outcome: LogOutcome = lower.hasPrefix("done") ? .done : lower.hasPrefix("skipped") ? .skipped : failed ? .failed
+            : lower.hasPrefix("warning") ? .warning : rawResult == "running" ? .running : .other
         if failed {
             result = exit.map { "Failed, exit code \($0)" } ?? rawResult
             if exit == nil, rawResult.count > "Failed".count { result = rawResult.replacingOccurrences(of: "Failed: ", with: "Failed, ") }
         }
-        if rawResult == "running" { verb = "running"; result = "Running" }
+        if rawResult == "running" { verb = "updating"; result = "Updating…" }
 
         let itemName = (header["Item"] ?? "").components(separatedBy: " (").first ?? ""
         let sourceDisplay = header["Source"].flatMap { UpdateSource(rawValue: $0)?.group.title } ?? header["Source"] ?? ""
-        let started = formatStarted(header["Started"], end: modified)
-        return LogContent(title: "\(itemName): update \(verb)", source: sourceDisplay, command: command, started: started,
-                          result: result, isFailure: failed, lines: lines, itemID: itemID, logPath: path)
+        let started = outcome == .running ? formatStarted(header["Started"], end: nil) + " · running" : formatStarted(header["Started"], end: modified)
+        return LogContent(title: "\(itemName): \(verb)", source: sourceDisplay, command: command, started: started,
+                          result: result, isFailure: failed, lines: lines, itemID: itemID, logPath: path, outcome: outcome)
     }
 
     static func isErrorLine(_ line: String) -> Bool {
