@@ -36,9 +36,20 @@ Owner requests (2026-11-29), mockups approved the same day: `docs/mockups/menu.h
 - Done: mockups approved, D-013 recorded; implemented (single-major run via `RunPlanner.plan` + `allowMajor`, majors row in every list,
   persisted open state, per-source check progress with elapsed seconds, auto check on popover open via `WindowFitter.onShow`);
   frames 1 and 9 updated for D-013, frames 13/14 specs + fidelity cases (19 frames, 0 FAIL); QA states major, major-open, checking, checking-slow.
-- Next step: owner review; close the task when happy.
+- Next step: none (closed 2026-11-29).
 - Blockers / open questions: none.
 
 ## Commits
+- 1ae9532 Release 0.3.0 (all task 14 work)
+- (close commit) SourceChecker.checkAll progress-callback test from the closing audit
 
 ## Completion Notes
+- Released as 0.3.0 (GitHub release v0.3.0, dmg checksum verified after download).
+- Closing test-integrity audit: 18 mutants, 13 killed. One real gap fixed: nothing tested that the real
+  `SourceChecker.checkAll` calls `started` per target before its commands (the progress subtitle depends on it); new test
+  `checkAllAnnouncesEachTargetBeforeItsCommands`, red with the call removed (3 issues), green with it.
+  Four survivors are equivalent or redundant guards: `allowMajor && notifyOnly == .major` (macOS refused one line earlier,
+  `NotifyReason` has only major/macOS); `canRunAlone`'s macOS clause (macOS items always carry `notifyOnly == .macOS`);
+  `popoverOpened`'s `!isRunning` (`checkNow` and `beginCheck` refuse during a run, test still sees no check); the
+  copied-row id check (the cancelled stale wait already returns; removing both guards fails the tests).
+- Final `swift test`: 178 + 207 tests green, exit 0; fidelity 20 frames 0 FAIL.

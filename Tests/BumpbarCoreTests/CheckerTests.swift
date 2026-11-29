@@ -127,6 +127,23 @@ struct OtherChecksTests {
         return (r, SourceChecker(runner: r, refreshHomebrewIndex: false))
     }
 
+    /// Task 14: the subtitle "Checking npm… · 1 of 2" comes from `started`, so it must fire once per target, in order,
+    /// before that target's commands run.
+    @Test func checkAllAnnouncesEachTargetBeforeItsCommands() async {
+        final class Seen: @unchecked Sendable {
+            let lock = NSLock(); var events: [(CheckTarget, Int)] = []
+            func add(_ t: CheckTarget, _ calls: Int) { lock.withLock { events.append((t, calls)) } }
+        }
+        let seen = Seen()
+        let (runner, c) = checker { _ in CommandResult(exitCode: 0, stdout: "{}") }
+        let results = await c.checkAll([.npm, .pnpm]) { t in seen.add(t, runner.calls.count) }
+        #expect(results.map(\.target) == [.npm, .pnpm])
+        #expect(seen.events.map(\.0) == [.npm, .pnpm])
+        #expect(seen.events.first?.1 == 0, "npm announced before any command")
+        #expect(seen.events.last?.1 == runner.calls.filter { $0.executable == "npm" }.count, "pnpm announced after npm's commands, before its own")
+        #expect(runner.calls.contains { $0.executable == "pnpm" })
+    }
+
     @Test func npmExitOneIsNormal() async throws {
         let json = try Fixture.text("npm-outdated.json")
         let (runner, c) = checker { _ in CommandResult(exitCode: 1, stdout: json) }
