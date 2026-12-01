@@ -54,6 +54,10 @@ scripts/make-dmg.sh         # or: build dist/Bumpbar-<version>.dmg + .sha256
 - Items marked "password" need your Mac password. Bumpbar asks once per run and forgets it when
   the run ends.
 - "View log" on a failed item opens its log.
+- Updates that fix a known HIGH or CRITICAL vulnerability in the installed version (npm/pnpm and uv tools), and
+  security-only macOS releases, move to a "Security fixes" group at the top and lead the notification. Click the row
+  for the advisories; each id opens the advisory page. To look them up, Bumpbar sends each package's name and installed
+  version to the npm registry, GitHub and PyPI (and NVD when GitHub has no severity).
 
 ## Where things are
 

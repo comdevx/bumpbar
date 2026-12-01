@@ -15,12 +15,15 @@ struct WindowFitter: NSViewRepresentable {
     var onShow: (@MainActor () -> Void)?
     /// Finds the window of the app's status item (the menu bar icon); nil = no anchoring (settings, log, password panel).
     var statusItemWindow: (@MainActor () -> NSWindow?)?
+    /// Called when the hosting window stops being the key window, i.e. the popover closed (open security details do not
+    /// stay open for the next time).
+    var onHide: (@MainActor () -> Void)?
 
     func makeNSView(context: Context) -> FitView {
-        let v = FitView(); v.onShow = onShow; v.statusItemWindow = statusItemWindow; return v
+        let v = FitView(); v.onShow = onShow; v.onHide = onHide; v.statusItemWindow = statusItemWindow; return v
     }
     func updateNSView(_ view: FitView, context: Context) {
-        view.onShow = onShow; view.statusItemWindow = statusItemWindow; view.scheduleFit()
+        view.onShow = onShow; view.onHide = onHide; view.statusItemWindow = statusItemWindow; view.scheduleFit()
     }
 
     /// Frame that is `contentHeight` tall (frame height, no title bar) and keeps the top edge and the origin x.
@@ -45,8 +48,10 @@ struct WindowFitter: NSViewRepresentable {
     final class FitView: NSView {
         private var pending = false
         var onShow: (@MainActor () -> Void)?
+        var onHide: (@MainActor () -> Void)?
         var statusItemWindow: (@MainActor () -> NSWindow?)?
         nonisolated(unsafe) private var keyObserver: NSObjectProtocol?
+        nonisolated(unsafe) private var resignObserver: NSObjectProtocol?
         nonisolated(unsafe) private var anchorObservers: [NSObjectProtocol] = []
         private weak var observedStatusWindow: NSWindow?
         /// popover x - status item x, taken from the frame macOS gave the popover when it opened.
@@ -55,8 +60,12 @@ struct WindowFitter: NSViewRepresentable {
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             if let keyObserver { NotificationCenter.default.removeObserver(keyObserver); self.keyObserver = nil }
+            if let resignObserver { NotificationCenter.default.removeObserver(resignObserver); self.resignObserver = nil }
             anchorOffset = nil
             if let window {
+                resignObserver = NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: window, queue: .main) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.onHide?() }
+                }
                 keyObserver = NotificationCenter.default.addObserver(forName: NSWindow.didBecomeKeyNotification, object: window, queue: .main) { [weak self] _ in
                     MainActor.assumeIsolated {
                         // Every open: macOS has just placed the window under the status item; take that relation.
@@ -70,6 +79,7 @@ struct WindowFitter: NSViewRepresentable {
 
         deinit {
             if let keyObserver { NotificationCenter.default.removeObserver(keyObserver) }
+            if let resignObserver { NotificationCenter.default.removeObserver(resignObserver) }
             for o in anchorObservers { NotificationCenter.default.removeObserver(o) }
         }
         override func setFrameSize(_ newSize: NSSize) { super.setFrameSize(newSize); scheduleFit() }

@@ -41,6 +41,13 @@ public struct Theme: Sendable {
     public let orange = Color(red: 1, green: 159 / 255, blue: 10 / 255)
     public let red = Color(red: 1, green: 69 / 255, blue: 58 / 255)
     public let green = Color(red: 48 / 255, green: 209 / 255, blue: 88 / 255)
+    /// Security fixes (frame 16): group title, HIGH capsule text (its own dark orange, readable on the tint) and the
+    /// severity capsules of the inline details.
+    public let securityTitle: Color
+    public let highInk: Color
+    public let sevCriticalBg: Color
+    public let sevHighInk: Color
+    public let sevHighBg: Color
 
     private static func c(_ r: Double, _ g: Double, _ b: Double, _ a: Double = 1) -> Color {
         Color(.sRGB, red: r / 255, green: g / 255, blue: b / 255, opacity: a)
@@ -62,6 +69,8 @@ public struct Theme: Sendable {
             pwFieldRing = Self.c(10, 132, 255, 0.55); pwFieldBorder = Self.c(255, 255, 255, 0.25)
             pwUser = Self.c(152, 152, 157); pwWrong = Self.c(255, 105, 97)
             pwCancelBg = Self.c(255, 255, 255, 0.12); pwCancelText = Self.c(245, 245, 247)
+            securityTitle = Self.c(255, 105, 97); highInk = Self.c(255, 179, 64)
+            sevCriticalBg = Self.c(255, 69, 58); sevHighInk = Self.c(255, 179, 64); sevHighBg = Self.c(255, 159, 10, 0.22)
         } else {
             fg = Self.c(29, 29, 31); fg2 = Self.c(110, 110, 115)
             sep = Self.c(0, 0, 0, 0.10); btnBg = Self.c(0, 0, 0, 0.06)
@@ -77,6 +86,8 @@ public struct Theme: Sendable {
             pwFieldRing = Self.c(10, 132, 255, 0.45); pwFieldBorder = Self.c(0, 0, 0, 0.20)
             pwUser = Self.c(110, 110, 115); pwWrong = Self.c(255, 69, 58)
             pwCancelBg = Self.c(0, 0, 0, 0.08); pwCancelText = Self.c(29, 29, 31)
+            securityTitle = Self.c(215, 0, 21); highInk = Self.c(160, 77, 0)
+            sevCriticalBg = Self.c(215, 0, 21); sevHighInk = Self.c(201, 52, 0); sevHighBg = Self.c(255, 159, 10, 0.20)
         }
     }
 }

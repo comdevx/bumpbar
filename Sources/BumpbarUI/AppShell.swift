@@ -46,14 +46,20 @@ public protocol Notifying: AnyObject {
 /// Real notifications. Only constructed inside the app bundle (UNUserNotificationCenter needs a bundle).
 @MainActor
 public final class UserNotifier: NSObject, Notifying, UNUserNotificationCenterDelegate {
-    private let center = UNUserNotificationCenter.current()
+    private lazy var center = UNUserNotificationCenter.current()
     /// Called when the user clicks a notification.
     public var onClick: @MainActor () -> Void = {}
 
-    public override init() {
+    public override convenience init() { self.init(registerDelegate: true) }
+
+    /// Tests pass false: `UNUserNotificationCenter.current()` needs an app bundle and is never touched then.
+    init(registerDelegate: Bool) {
         super.init()
-        center.delegate = self
+        if registerDelegate { center.delegate = self }
     }
+
+    /// What the delegate does with a click on a notification: the popover opens.
+    @MainActor func handleClick() { onClick() }
 
     /// The system shows its permission prompt once. `authorizationStatus` can read "denied" while that prompt is
     /// still unanswered, so the status is never used to decide anything: posting is always attempted.
@@ -73,7 +79,7 @@ public final class UserNotifier: NSObject, Notifying, UNUserNotificationCenterDe
     }
 
     public nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
-        await MainActor.run { onClick() }
+        await MainActor.run { handleClick() }
     }
 }
 

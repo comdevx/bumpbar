@@ -26,7 +26,8 @@ public protocol SystemActions: Sendable {
     func openSoftwareUpdate()
     func revealInFinder(_ path: String)
     func openFolder(_ path: String)
-    /// Opens a web page in the default browser (only ever called with a validated Bumpbar release URL).
+    /// Opens a web page in the default browser. Only ever called with a validated Bumpbar release URL or a URL built from a
+    /// validated advisory id / Apple's security releases page (never a URL taken from a payload).
     func openURL(_ url: URL)
 }
 

@@ -90,6 +90,11 @@ public final class AppModel {
     @ObservationIgnored private let loginItem: (any LoginItemControlling)?
     /// nil: no release lookup (QA and demo launches, most tests).
     @ObservationIgnored private let releaseFetcher: (any ReleaseFetching)?
+    /// nil: no advisory lookup (QA and demo launches, most tests). Same wiring rule as `releaseFetcher`.
+    @ObservationIgnored private let advisoryLookup: AdvisoryLookup?
+    /// Advisory ids already announced by a notification (persisted next to last-results.json when a store is given).
+    @ObservationIgnored private let notifiedStore: NotifiedAdvisoryStore?
+    @ObservationIgnored private var notifiedAdvisoryKeys: Set<String>
     @ObservationIgnored private(set) var appVersion: String
     @ObservationIgnored private var releaseTask: Task<Void, Never>?
     /// Pause after a wake before checking (the network needs a moment). Tests pass 0.
@@ -115,9 +120,16 @@ public final class AppModel {
     @ObservationIgnored private var followRetriedItem = false
 
     // MARK: Check results
-    public private(set) var results: [CheckTarget: SourceResult] = [:]
+    public private(set) var results: [CheckTarget: SourceResult] = [:] {
+        didSet { pruneDetails() }
+    }
+    /// The security row whose inline details are open (one at a time, never persisted).
+    public private(set) var openDetailsID: String?
     public private(set) var lastChecked: Date?
     public private(set) var isChecking = false
+    /// The check is past the source checks and looks up security advisories (the subtitle says so instead of
+    /// naming the last source).
+    public private(set) var isLookingUpAdvisories = false
     /// The source being checked: its position among the enabled sources and when it began.
     public private(set) var checkProgress: CheckProgress?
     /// Counts ticker beats while checking; reading it in `popoverState` re-renders the elapsed seconds.
@@ -182,6 +194,7 @@ public final class AppModel {
         notifier: (any Notifying)? = nil, resultsStore: ResultsStore? = nil, runStateStore: RunStateStore? = nil,
         loginItem: (any LoginItemControlling)? = nil, wakeDelay: TimeInterval = 10, logPollInterval: TimeInterval = 1,
         releaseFetcher: (any ReleaseFetching)? = nil, appVersion: String = BumpbarCore.version,
+        advisoryFetcher: (any AdvisoryFetching)? = nil, notifiedStore: NotifiedAdvisoryStore? = nil,
         ticker: @escaping @Sendable () -> AsyncStream<Void> = AppModel.everySecond,
         pause: @escaping @Sendable (TimeInterval) async -> Void = { try? await Task.sleep(for: .seconds($0)) },
         currentMacOSVersion: String = {
@@ -193,6 +206,8 @@ public final class AppModel {
         self.defaults = defaults; self.now = now; self.calendar = calendar; self.currentMacOSVersion = currentMacOSVersion
         self.notifier = notifier; self.resultsStore = resultsStore; self.runStateStore = runStateStore
         self.loginItem = loginItem; self.wakeDelay = wakeDelay; self.logPollInterval = logPollInterval
+        self.advisoryLookup = advisoryFetcher.map(AdvisoryLookup.init(fetcher:))
+        self.notifiedStore = notifiedStore; notifiedAdvisoryKeys = notifiedStore?.load() ?? []
         self.releaseFetcher = releaseFetcher; self.appVersion = appVersion; self.ticker = ticker; self.pause = pause
         dismissedUpdateVersion = defaults.string(forKey: Keys.dismissedAppUpdate)
         openAtLogin = loginItem.map { $0.status == .enabled } ?? defaults.object(forKey: Keys.openAtLogin) as? Bool ?? false
@@ -235,7 +250,7 @@ public final class AppModel {
     public var skippedCount: Int { totalCount - updateAllCount }
     public var footerNote: String? {
         var parts: [String] = []
-        if passwordCount > 0 { parts.append("\(passwordCount) ask for password") }
+        if passwordCount > 0 { parts.append("\(passwordCount) \(passwordCount == 1 ? "asks" : "ask") for password") }
         if skippedCount > 0 { parts.append("\(skippedCount) skipped") }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
@@ -284,6 +299,7 @@ public final class AppModel {
     /// "Checking npm… · 3 of 7", plus " · 24 s" once one source has run longer than 10 s (frame 14).
     private func checkSubtitle() -> String {
         _ = checkTicks   // observed: the ticker re-renders the elapsed seconds
+        if isLookingUpAdvisories { return "Checking security advisories…" }
         guard let p = checkProgress else { return "Checking…" }
         var text = "Checking \(p.name)… · \(p.index) of \(p.total)"
         let elapsed = now().timeIntervalSince(p.startedAt)
@@ -325,10 +341,31 @@ public final class AppModel {
     private func tags(for item: UpdateItem) -> [RowTag] {
         var t: [RowTag] = []
         if item.needsPassword { t.append(.password) }
+        // A security row's capsule takes the single badge slot: it replaces MAJOR and RESTART.
+        if item.isSecurityFix { return t }
         let majorBump = item.notifyOnly == .major || (item.notifyOnly == .macOS && version(item).map { VersionPolicy.isMajorBump(from: $0, to: item.latestVersion) } == true)
         if majorBump { t.append(.major) }
         if item.restartRequired { t.append(.restart) }
         return t
+    }
+
+    /// Capsule level and advisories of a security row; nil for every other row.
+    private func securityInfo(for item: UpdateItem) -> SecurityInfo? {
+        guard item.isSecurityFix else { return nil }
+        let open = openDetailsID == item.id
+        if item.securityOnlyRelease && item.highestSeverity == nil { return SecurityInfo(level: .macOS, open: open) }
+        let lines = item.advisories.filter { $0.severity.earnsBadge }.map { AdvisoryLine(id: $0.id, severity: $0.severity, summary: $0.summary) }
+        return SecurityInfo(level: item.highestSeverity == .critical ? .critical : .high, advisories: lines, open: open)
+    }
+
+    /// "npm", "pnpm", "uv": the version line of a security row names its source (it left its source group).
+    private func sourceName(_ item: UpdateItem) -> String? {
+        switch item.source {
+        case .npm: "npm"
+        case .pnpm: "pnpm"
+        case .uv: "uv"
+        default: nil
+        }
     }
 
     private func row(_ item: UpdateItem) -> RowState {
@@ -337,8 +374,19 @@ public final class AppModel {
         case .macOS: .openSoftwareUpdate
         case nil: .update
         }
-        return RowState(id: item.id, name: item.displayName, from: version(item), to: item.latestVersion,
-                        tags: tags(for: item), trailing: trailing, copied: copiedItemID == item.id)
+        let security = securityInfo(for: item)
+        return RowState(id: item.id, name: item.displayName, sourcePrefix: security == nil ? nil : sourceName(item),
+                        from: version(item), to: item.latestVersion,
+                        extra: security != nil && item.notifyOnly == .major ? "major" : nil,
+                        tags: tags(for: item), trailing: trailing, copied: copiedItemID == item.id, security: security)
+    }
+
+    /// Security rows sort by severity (critical, high, macOS security), then by name.
+    private func securityOrder(_ a: UpdateItem, _ b: UpdateItem) -> Bool {
+        func rank(_ i: UpdateItem) -> Int { i.highestSeverity == .critical ? 0 : (i.highestSeverity != nil ? 1 : 2) }
+        if rank(a) != rank(b) { return rank(a) < rank(b) }
+        let c = a.displayName.localizedCaseInsensitiveCompare(b.displayName)
+        return c != .orderedSame ? c == .orderedAscending : a.id < b.id
     }
 
     private func matches(_ item: UpdateItem) -> Bool {
@@ -352,8 +400,17 @@ public final class AppModel {
         let filtering = !filterText.trimmingCharacters(in: .whitespaces).isEmpty
         let items = allItems
         var groups: [GroupState] = []
+        // "Security fixes" first: always expanded, never behind a collapsed group, "N major updates" or "Show N more".
+        // Its rows leave their source groups (the source counts drop by the moved rows).
+        let secured = items.filter(\.isSecurityFix).sorted(by: securityOrder)
+        let securedShown = secured.filter(matches)
+        if !secured.isEmpty, !(filtering && securedShown.isEmpty) {
+            var sec = GroupState(id: Self.securityGroupID, title: "Security fixes", count: secured.count, rows: securedShown.map(row))
+            sec.isSecurity = true
+            groups.append(sec)
+        }
         for g in UpdateGroup.allCases {
-            let all = items.filter { $0.source.group == g }
+            let all = items.filter { $0.source.group == g && !$0.isSecurityFix }
             if all.isEmpty { continue }
             let shown = all.filter(matches)
             if filtering && shown.isEmpty { continue }
@@ -399,6 +456,35 @@ public final class AppModel {
         return groups
     }
 
+    public static let securityGroupID = "security"
+
+    // MARK: Security details (D-014)
+
+    /// Whole-row toggle of a security row: opens its details and closes any other (one at a time). While a run shows,
+    /// rows that are part of it are status rows and do not toggle; the others (16Y-D) still do.
+    public func toggleSecurityDetails(_ id: String) {
+        guard !runItems.contains(where: { $0.item.id == id }), allItems.contains(where: { $0.id == id && $0.isSecurityFix }) else { return }
+        openDetailsID = openDetailsID == id ? nil : id
+    }
+
+    /// The popover closed (lost key): the details do not stay open for the next time.
+    public func popoverClosed() { openDetailsID = nil }
+
+    /// Closes the details when their row left the security list (updated, no longer offered, source disabled).
+    private func pruneDetails() {
+        guard let id = openDetailsID, !allItems.contains(where: { $0.id == id && $0.isSecurityFix }) else { return }
+        openDetailsID = nil
+    }
+
+    /// Opens the page of one advisory of a security row. The URL comes from the validated id
+    /// (`SecurityAdvisory.url`), never from a payload; nothing opens for an unknown item or advisory id.
+    public func openAdvisory(itemID: String, advisoryID: String) {
+        guard let advisory = item(id: itemID)?.advisories.first(where: { $0.id == advisoryID }), let url = advisory.url else { return }
+        system.openURL(url)
+    }
+
+    public func openAppleSecurityReleases() { system.openURL(SecurityAdvisory.appleSecurityReleasesURL) }
+
     // MARK: Run state
 
     private func statusOf(_ s: ItemStatus) -> RowStatus {
@@ -430,14 +516,34 @@ public final class AppModel {
             let status = statusOf(st.status)
             let canLog = st.logPath != nil && { if case .failed = st.status { return true }; if case .warning = st.status { return true }; return false }()
             var r = row(st.item)
-            r.sourcePrefix = prefixed ? st.item.source.group.title : nil
+            if prefixed { r.sourcePrefix = st.item.source.group.title }   // security rows keep their "npm · " prefix
             r.trailing = .status(status, canViewLog: canLog)
+            r.security?.open = false
             r.logTail = logTails[st.item.id]
             return r
         }
         var groups: [GroupState] = []
+        // Security rows that are not part of the run stay visible with a disabled Update (frame 16L-1).
+        let runIDs = Set(runItems.map(\.item.id))
+        var secured: [(item: UpdateItem, row: RowState)] = runItems.filter { !$0.item.needsPassword && $0.item.isSecurityFix }
+            .map { ($0.item, rowState($0, prefixed: false)) }
+        for item in allItems where item.isSecurityFix && !runIDs.contains(item.id) {
+            var r = row(item)
+            switch r.trailing {
+            case .update: r.trailing = .updateDisabled
+            case .copyAndUpdate: r.trailing = .copyAndUpdateDisabled
+            default: break
+            }
+            secured.append((item, r))
+        }
+        secured.sort { securityOrder($0.item, $1.item) }
+        if !secured.isEmpty {
+            var sec = GroupState(id: Self.securityGroupID, title: "Security fixes", count: secured.count, rows: secured.map(\.row))
+            sec.isSecurity = true
+            groups.append(sec)
+        }
         for g in UpdateGroup.allCases {
-            let rows = runItems.filter { !$0.item.needsPassword && $0.item.source.group == g }
+            let rows = runItems.filter { !$0.item.needsPassword && !$0.item.isSecurityFix && $0.item.source.group == g }
             if rows.isEmpty { continue }
             groups.append(GroupState(id: String(g.rawValue), title: g.title, count: rows.count, rows: rows.map { rowState($0, prefixed: false) }))
         }
@@ -496,7 +602,13 @@ public final class AppModel {
         startReleaseLookup()
         let previous = results.isEmpty && lastChecked == nil ? nil : Array(results.values)
         let targets = CheckTarget.allCases.filter { enabledTargets.contains($0) }
-        let fresh = await checker.checkAll(targets) { [weak self] target in await self?.checkStarted(target, of: targets) }
+        var fresh = await checker.checkAll(targets) { [weak self] target in await self?.checkStarted(target, of: targets) }
+        // Advisories are looked up after the sources, inside the same check; a failed lookup never fails a source.
+        if let advisoryLookup {
+            isLookingUpAdvisories = true
+            fresh = await advisoryLookup.enrich(fresh, previous: Array(results.values))
+            isLookingUpAdvisories = false
+        }
         for r in fresh { results[r.target] = r }
         // A failed source still counts as a finished check: the 1 h window of `popoverOpened` restarts either way.
         lastChecked = now()
@@ -559,7 +671,13 @@ public final class AppModel {
     private func notifyNewItems(previous: [SourceResult]?, fresh: [SourceResult]) {
         guard notifyOnNew, let notifier else { return }
         let new = NewItems.diff(previous: previous, current: fresh)
-        if let m = NewItems.message(for: new) { notifier.post(title: m.title, body: m.body) }
+        if let s = NewItems.securityMessage(newItems: new, current: fresh, notified: notifiedAdvisoryKeys) {
+            notifier.post(title: s.title, body: s.body)
+            notifiedAdvisoryKeys.formUnion(s.notifiedKeys)
+            notifiedStore?.save(notifiedAdvisoryKeys)
+        } else if let m = NewItems.message(for: new) {
+            notifier.post(title: m.title, body: m.body)
+        }
     }
 
     // MARK: Launch, schedule, wake
@@ -683,13 +801,15 @@ public final class AppModel {
 
     public func updateGroup(_ id: String) async {
         guard let raw = Int(id), let g = UpdateGroup(rawValue: raw) else { return }
-        await start(RunPlanner.updateAll(allItems.filter { $0.source.group == g }))
+        // What you see is what runs: rows that moved to "Security fixes" are not part of the source group.
+        await start(RunPlanner.updateAll(allItems.filter { $0.source.group == g && !$0.isSecurityFix }))
     }
 
     public func updateAll() async { await start(RunPlanner.updateAll(allItems)) }
 
     private func start(_ items: [UpdateItem]) async {
         guard !items.isEmpty, !isRunning, !isChecking else { return }
+        openDetailsID = nil
         isRunning = true; runFinished = false; stopRequested = false; runNote = nil
         runItems = RunPlanner.plan(items).map { ItemRunState(item: $0) }
         logTails = [:]
@@ -888,6 +1008,9 @@ public final class AppModel {
         a.toggleGroup = { [weak self] id in self?.toggleGroup(id) }
         a.showMore = { [weak self] id in self?.showMore(id) }
         a.toggleMajor = { [weak self] id in self?.toggleMajor(id) }
+        a.toggleDetails = { [weak self] id in self?.toggleSecurityDetails(id) }
+        a.openAdvisory = { [weak self] item, advisory in self?.openAdvisory(itemID: item, advisoryID: advisory) }
+        a.openAppleSecurityReleases = { [weak self] in self?.openAppleSecurityReleases() }
         a.setFilter = { [weak self] t in self?.filterText = t }
         a.dismissRun = { [weak self] in self?.dismissRun() }
         a.downloadUpdate = { [weak self] in self?.downloadUpdate() }
@@ -899,7 +1022,7 @@ public final class AppModel {
 // MARK: - QA hooks (`--qa-open`; see QAOpen)
 
 extension AppModel {
-    func qaResetViews() { expandedMore = []; expandedMajor = []; latestRelease = nil }
+    func qaResetViews() { expandedMore = []; expandedMajor = []; latestRelease = nil; openDetailsID = nil }
     /// QA only: pretends the running app is `running` and `release` is the latest GitHub release.
     func qaShowRelease(_ release: LatestRelease, running: String) {
         appVersion = running; dismissedUpdateVersion = nil; latestRelease = release

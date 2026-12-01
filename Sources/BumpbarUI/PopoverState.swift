@@ -49,6 +49,8 @@ public struct GroupState: Identifiable, Equatable, Sendable {
     public var rows: [RowState] = []
     public var more: MoreState?
     public var major: MajorState?
+    /// The "Security fixes" group at the top (D-014): red title, no chevron, no group action, never collapsed.
+    public var isSecurity = false
     public init(id: String, title: String, count: Int, collapsed: Bool? = nil, link: Link? = nil,
                 rows: [RowState] = [], more: MoreState? = nil, major: MajorState? = nil) {
         self.id = id; self.title = title; self.count = count; self.collapsed = collapsed
@@ -77,8 +79,48 @@ public enum RowTrailing: Equatable, Sendable {
     case update
     /// Major npm/pnpm row (D-013): copy-command icon button and an Update button that runs only this item.
     case copyAndUpdate
+    /// A security row that is not part of the run on screen (16L): its Update is dimmed and disabled.
+    case updateDisabled
+    case copyAndUpdateDisabled
     case openSoftwareUpdate
     case status(RowStatus, canViewLog: Bool)
+}
+
+/// Which capsule a security row shows (the row's single badge slot): the highest severity of its advisories, or
+/// SECURITY for a macOS security-only release.
+public enum SecurityLevel: Equatable, Sendable { case critical, high, macOS }
+
+/// One advisory in the inline details. The link opens `SecurityAdvisory.url` (built from the validated id).
+public struct AdvisoryLine: Equatable, Sendable {
+    public var id: String
+    public var severity: AdvisorySeverity
+    public var summary: String
+    public init(id: String, severity: AdvisorySeverity, summary: String) { self.id = id; self.severity = severity; self.summary = summary }
+}
+
+/// A row of the "Security fixes" group: capsule, advisories and whether its inline details are open.
+public struct SecurityInfo: Equatable, Sendable {
+    public var level: SecurityLevel
+    /// Empty for macOS (details are one line and a link to Apple's security releases page).
+    public var advisories: [AdvisoryLine]
+    public var open: Bool
+    public init(level: SecurityLevel, advisories: [AdvisoryLine] = [], open: Bool = false) {
+        self.level = level; self.advisories = advisories; self.open = open
+    }
+
+    /// VoiceOver value of the toggle row (the chevron itself is hidden from VoiceOver).
+    public var accessibilityValue: String { open ? "expanded" : "collapsed" }
+
+    /// "Critical security fix, 3 vulnerabilities. Show details." (macOS: "Security-only release. Show details.")
+    public var accessibilityLabel: String {
+        let action = open ? "Hide details." : "Show details."
+        switch level {
+        case .macOS: return "Security-only release. \(action)"
+        case .critical, .high:
+            let n = advisories.count
+            return "\(level == .critical ? "Critical" : "High") security fix, \(n) \(n == 1 ? "vulnerability" : "vulnerabilities"). \(action)"
+        }
+    }
 }
 
 public struct RowState: Identifiable, Equatable, Sendable {
@@ -94,9 +136,12 @@ public struct RowState: Identifiable, Equatable, Sendable {
     public var logTail: String?
     /// The copy-command icon shows the green "Copied" check (frame 15).
     public var copied: Bool
+    /// Security row (D-014): capsule in the badge slot, the whole row toggles the inline details.
+    public var security: SecurityInfo?
     public init(id: String, name: String, sourcePrefix: String? = nil, from: String?, to: String, extra: String? = nil,
-                tags: [RowTag] = [], trailing: RowTrailing, logTail: String? = nil, copied: Bool = false) {
-        self.copied = copied
+                tags: [RowTag] = [], trailing: RowTrailing, logTail: String? = nil, copied: Bool = false,
+                security: SecurityInfo? = nil) {
+        self.copied = copied; self.security = security
         self.id = id; self.name = name; self.sourcePrefix = sourcePrefix; self.from = from; self.to = to
         self.extra = extra; self.tags = tags; self.trailing = trailing; self.logTail = logTail
     }
@@ -124,6 +169,12 @@ public struct PopoverActions: Sendable {
     public var toggleGroup: @Sendable @MainActor (String) -> Void = { _ in }
     public var showMore: @Sendable @MainActor (String) -> Void = { _ in }
     public var toggleMajor: @Sendable @MainActor (String) -> Void = { _ in }
+    /// Whole-row toggle of a security row's inline details (item id).
+    public var toggleDetails: @Sendable @MainActor (String) -> Void = { _ in }
+    /// The advisory id link in the details (item id, advisory id): opens the URL built from the validated id.
+    public var openAdvisory: @Sendable @MainActor (String, String) -> Void = { _, _ in }
+    /// "Apple security releases" link of a macOS security row.
+    public var openAppleSecurityReleases: @Sendable @MainActor () -> Void = {}
     public var setFilter: @Sendable @MainActor (String) -> Void = { _ in }
     public var dismissRun: @Sendable @MainActor () -> Void = {}
     public var downloadUpdate: @Sendable @MainActor () -> Void = {}

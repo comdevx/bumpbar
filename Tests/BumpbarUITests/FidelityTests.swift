@@ -98,6 +98,37 @@ struct FidelityTests {
     @Test func checkingSlow() throws {
         check("checking-slow", try Fidelity.run(frame: "checking-slow", view: PopoverView(state: Fixtures.checking(slow: true)), width: 360, dark: true, known: Self.known["checking-slow"] ?? [:]))
     }
+    // Frame 16 (security fixes). 16O renders at the 13-inch list cap (470 pt); the others at their natural height.
+    @Test func securityLight() throws {
+        check("security-light", try Fidelity.run(frame: "security-light", view: PopoverView(state: Fixtures.security()), width: 360, known: Self.known["security-light"] ?? [:]))
+    }
+    @Test func securityDark() throws {
+        check("security-dark", try Fidelity.run(frame: "security-dark", view: PopoverView(state: Fixtures.security()), width: 360, dark: true, known: Self.known["security-dark"] ?? [:]))
+    }
+    @Test func securityInline() throws {
+        check("security-inline", try Fidelity.run(frame: "security-inline", view: PopoverView(state: Fixtures.securityOpen()), width: 360, known: Self.known["security-inline"] ?? [:]))
+    }
+    @Test func securityInlineDark() throws {
+        check("security-inline-dark", try Fidelity.run(frame: "security-inline-dark", view: PopoverView(state: Fixtures.securityOpen()), width: 360, dark: true, known: Self.known["security-inline-dark"] ?? [:]))
+    }
+    @Test func securityMacosBoth() throws {
+        check("security-macos-both", try Fidelity.run(frame: "security-macos-both", view: PopoverView(state: Fixtures.securityMacos()), width: 360, known: Self.known["security-macos-both"] ?? [:]))
+    }
+    @Test func securityInlineMacos() throws {
+        check("security-inline-macos", try Fidelity.run(frame: "security-inline-macos", view: PopoverView(state: Fixtures.securityMacosOpen()), width: 360, known: Self.known["security-inline-macos"] ?? [:]))
+    }
+    @Test func securitySix() throws {
+        check("security-six", try Fidelity.run(frame: "security-six", view: PopoverView(state: Fixtures.securitySix(), maxListHeight: 470), width: 360, known: Self.known["security-six"] ?? [:]))
+    }
+    @Test func securityRun() throws {
+        check("security-run", try Fidelity.run(frame: "security-run", view: PopoverView(state: Fixtures.securityRunning()), width: 360, known: Self.known["security-run"] ?? [:]))
+    }
+    @Test func securityPileup() throws {
+        check("security-pileup", try Fidelity.run(frame: "security-pileup", view: PopoverView(state: Fixtures.securityPileup(), maxListHeight: 470), width: 360, known: Self.known["security-pileup"] ?? [:]))
+    }
+    @Test func securityPileupDark() throws {
+        check("security-pileup-dark", try Fidelity.run(frame: "security-pileup-dark", view: PopoverView(state: Fixtures.securityPileup(), maxListHeight: 470), width: 360, dark: true, known: Self.known["security-pileup-dark"] ?? [:]))
+    }
     @Test func copiedRow() throws {
         let view = GroupView(group: Fixtures.copiedGroup(), isLast: true, actions: .none, firstCollapsedID: nil, firstExpandedID: nil)
         check("copied-row", try Fidelity.run(frame: "copied-row", view: view, width: 360, dark: true, known: Self.known["copied-row"] ?? [:]))

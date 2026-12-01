@@ -7,7 +7,7 @@
     "w": 360,
     "h": 732.22
   },
-  "createdAt": "2026-11-29T12:04:11.768Z",
+  "createdAt": "2026-12-01T11:40:03.652Z",
   "keys": {
     "title": {
       "rect": {
@@ -693,15 +693,15 @@
         "overflow-y": "visible",
         "opacity": "1"
       },
-      "text": "Safari 27.2 Open Software Update",
+      "text": "Safari 27.2 Software Update",
       "childCount": 2,
       "selector": "[data-m=\"row-macos\"]"
     },
     "row-open-su": {
       "rect": {
-        "x": 204.44,
+        "x": 238.66,
         "y": 564.06,
-        "w": 143.56,
+        "w": 109.34,
         "h": 21.59
       },
       "style": {
@@ -711,7 +711,7 @@
         "justify-content": "normal",
         "align-items": "normal",
         "gap": "normal",
-        "width": 143.56,
+        "width": 109.34,
         "height": 21.59,
         "padding-top": 3,
         "padding-right": 6,
@@ -736,7 +736,7 @@
         "overflow-y": "visible",
         "opacity": "1"
       },
-      "text": "Open Software Update",
+      "text": "Software Update",
       "childCount": 0,
       "selector": "[data-m=\"row-open-su\"]"
     },

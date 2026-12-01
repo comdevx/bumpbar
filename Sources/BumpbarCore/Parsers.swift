@@ -143,10 +143,24 @@ public enum SoftwareUpdateParser {
                     source: .macOS, name: label, displayName: title,
                     currentVersion: nil, latestVersion: fields["Version"] ?? "",
                     needsPassword: false, notifyOnly: .macOS,
-                    restartRequired: (fields["Action"] ?? "").lowercased() == "restart"))
+                    restartRequired: (fields["Action"] ?? "").lowercased() == "restart",
+                    securityOnlyRelease: isSecurityOnly(label: label, title: title, version: fields["Version"])))
             }
         }
         return items
+    }
+
+    /// A security-only release: the label or title names a Background Security Improvement / Rapid Security
+    /// Response, or the version (or the title's trailing version) carries a one-letter suffix like `26.6.1 (a)`.
+    /// Unverified on a real release (none was pending when this was written); regular point releases never match.
+    public static func isSecurityOnly(label: String, title: String, version: String?) -> Bool {
+        for text in [label, title] {
+            let t = text.lowercased()
+            if t.contains("background security improvement") || t.contains("rapid security response") { return true }
+        }
+        let suffix = #"[0-9]+(?:\.[0-9]+)+ ?\([a-z]\)"#
+        if let version, version.trimmingCharacters(in: .whitespaces).range(of: "^" + suffix + "$", options: .regularExpression) != nil { return true }
+        return title.trimmingCharacters(in: .whitespaces).range(of: suffix + "$", options: .regularExpression) != nil
     }
 
     /// `Title: macOS Tahoe 26.7.3, Version: 26.7.3, Size: 3107325KiB, Recommended: YES, Action: restart,`

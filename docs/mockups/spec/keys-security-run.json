@@ -1,0 +1,20 @@
+{
+ "pop": ":scope",
+ "title": ".hdr-title",
+ "sub": ".hdr-sub",
+ "vline": ".vline",
+ "group": ".group",
+ "group-name": ".gname",
+ "group-count": ".gcount",
+ "row": ".row",
+ "row-name": ".rname",
+ "row-version": ".rver",
+ "tag-security": ".tag.secbtn",
+ "row-copy": ".copy-btn",
+ "row-major-update": ".copy-btn + .btn",
+ "row-version-status": ".row:has(.status) .rver",
+ "status-running": ".status",
+ "tag-lock": ".tag.lock",
+ "cancel": ".ftr .btn",
+ "row-chev": ".rtext.lx .chev"
+}

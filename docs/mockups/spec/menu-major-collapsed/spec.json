@@ -7,7 +7,7 @@
     "w": 360,
     "h": 352.53
   },
-  "createdAt": "2026-11-29T12:04:08.279Z",
+  "createdAt": "2026-12-01T11:39:58.872Z",
   "keys": {
     "title": {
       "rect": {
@@ -306,7 +306,7 @@
         "overflow-y": "auto",
         "opacity": "1"
       },
-      "text": "npm global 9 9 major updates · update one at a time macOS 3 Safari 27.2 Open Software Update macOS Tahoe 26.7.3 RESTART 26.7.3 Open Software Update macOS 27.2.1 RESTART 27.2.1 Open Software Update",
+      "text": "npm global 9 9 major updates · update one at a time macOS 3 Safari 27.2 Software Update macOS Tahoe 26.7.3 restart 26.7.3 Software Update macOS 27.2.1 restart 27.2.1 Software Update",
       "childCount": 2,
       "selector": "[data-m=\"list\"]"
     },
@@ -478,15 +478,15 @@
         "overflow-y": "visible",
         "opacity": "1"
       },
-      "text": "Safari 27.2 Open Software Update",
+      "text": "Safari 27.2 Software Update",
       "childCount": 2,
       "selector": "[data-m=\"row-macos\"]"
     },
     "row-open-su": {
       "rect": {
-        "x": 204.44,
+        "x": 238.66,
         "y": 184.38,
-        "w": 143.56,
+        "w": 109.34,
         "h": 21.59
       },
       "style": {
@@ -496,7 +496,7 @@
         "justify-content": "normal",
         "align-items": "normal",
         "gap": "normal",
-        "width": 143.56,
+        "width": 109.34,
         "height": 21.59,
         "padding-top": 3,
         "padding-right": 6,
@@ -521,7 +521,7 @@
         "overflow-y": "visible",
         "opacity": "1"
       },
-      "text": "Open Software Update",
+      "text": "Software Update",
       "childCount": 0,
       "selector": "[data-m=\"row-open-su\"]"
     },

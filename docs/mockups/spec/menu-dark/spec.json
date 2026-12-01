@@ -1,5 +1,5 @@
 {
-  "source": "~/Projects/bumpbar/docs/mockups/menu.html",
+  "source": "/Users/x/Projects/bumpbar/docs/mockups/menu.html",
   "frame": "#f-dark .pop",
   "viewport": "1680x2400",
   "scale": 2,
@@ -7,7 +7,7 @@
     "w": 360,
     "h": 328.23
   },
-  "createdAt": "2026-11-27T10:31:41.859Z",
+  "createdAt": "2026-12-01T11:39:54.237Z",
   "keys": {
     "pop": {
       "rect": {
@@ -48,7 +48,7 @@
         "overflow-y": "hidden",
         "opacity": "1"
       },
-      "text": "14 updates available Last checked today 09:00 · next tomorrow 09:00 Bumpbar 0.2.0 · latest version Homebrew 1 Update group flutter 3.29.3 → 3.50.1 Update macOS 2 macOS Tahoe 26.7.3 RESTART 26.6.2 → 26",
+      "text": "14 updates available Last checked today 09:00 · next tomorrow 09:00 Bumpbar 0.2.0 · latest version Homebrew 1 Update group flutter 3.29.3 → 3.50.1 Update macOS 2 macOS Tahoe 26.7.3 restart 26.6.2 → 26",
       "childCount": 4,
       "selector": ":scope"
     },

@@ -15,7 +15,7 @@ Every compile and test goes through the machine queue (`~/.claude/bin/heavy-lock
 | Real read-only check commands through the parsers | `BUMPBAR_INTEGRATION=1` + the test command |
 | Real sudo, cancel and wrong-password paths only (no password needed) | `BUMPBAR_SUDO_INTEGRATION=1` + `swift test --filter Sudo` |
 | Real npm update end to end | `npm install -g ms@2.0.0`, then `BUMPBAR_E2E=1` + the test command, then `npm uninstall -g ms` |
-| Mockup fidelity (20 frames, 2 pt tolerance) | `scripts/fidelity.sh [out-dir]` (default `.build/fidelity`) |
+| Mockup fidelity (30 frames, 2 pt tolerance) | `scripts/fidelity.sh [out-dir]` (default `.build/fidelity`) |
 | Re-render the app icon after editing `Resources/icon/AppIcon.svg` | `scripts/make-icon.sh` (writes `AppIcon.icns`, committed) |
 | Release dmg + checksum in `dist/` (ad hoc signed, not notarized) | pick the version by semver (fix = patch, feature = minor), edit `Models.swift`, `scripts/make-dmg.sh`, then `gh release create v<version> dist/Bumpbar-<version>.dmg dist/Bumpbar-<version>.dmg.sha256` (not `dist/*`: old versions stay in `dist/`) |
 | Build, sign ad hoc, install `~/Applications/Bumpbar.app` | `scripts/build-app.sh` (re-execs through heavy-lock, quits the running app first) |
@@ -28,7 +28,7 @@ Owner-present checks (need the real Mac password; never run them without the own
 
 `Bumpbar --qa-open <settings|settings-hint|log|log-long|log-switch|log-retry|password-preview|password-wrong|popover-state=NAME[>NAME2]>`
 opens that window or popover state with fixture content (NAME: list, long, many, updating, finished, empty,
-filter, more, selfupdate, major, major-open, checking, checking-slow; the second state replaces the first after 12 s; `log-retry` steps through frame 12
+filter, more, selfupdate, major, major-open, checking, checking-slow, security, security-open (details open on the critical row), security-macos, security-many (37 updates, banner, filter), security-run / security-failed / security-after (frames 16L-1/2/3: a run on the security list, serve failed, the list afterwards; `next` stays with a disabled Update during a run); long-names (every tag kind with names too long for 360 pt: truncation, no overlap); the second state replaces the first after 12 s; `log-retry` steps through frame 12
 every 6 s: old attempt, running, done with "Previous attempt", blocked; the password panels follow the system
 appearance, check them in light and dark). Read the real frames with System Events
 (`{name, position, size} of every window`); never touches sudo or real data. Quit the running app first.
@@ -60,6 +60,12 @@ when `gh` is missing or the lookup fails).
   SwiftUI `onAppear` does not). QA and demo launches switch it off (`autoCheckOnOpen`). Debug line:
   `log stream --level debug --predicate 'subsystem == "com.local.bumpbar"'`. The subtitle shows
   "Checking <source>… · i of n" (+ " · N s" after 10 s on one source).
+- Security fixes (D-014): rows whose update closes a HIGH/CRITICAL advisory (or a macOS security-only release) leave their
+  source group for the "Security fixes" group at the top (`AppModel.buildGroups`; never collapsed, no group action, no "Show N
+  more", not in "N major updates"). "Update group" of a source group runs only the rows still shown in it (moved security rows run via their own Update or "Update all"). The capsule takes the single badge slot (replaces MAJOR/RESTART). The whole row toggles the
+  inline details (`openDetailsID`, one at a time, not persisted; closed by `popoverClosed` = `WindowFitter.onHide`, by a run
+  start and when the row leaves the results). Advisory links are `SecurityAdvisory.url` (validated id), opened through
+  `SystemActions.openURL`, never a payload URL. The HIGH capsule uses its own dark orange token (`Theme.highInk`).
 - Commands are argv arrays, never a shell; package names pass `NameValidator` first.
 - Password (D-004): kept only in the broker's single mlocked buffer for one run, zeroed in place,
   never logged or persisted. `SUDO_ASKPASS` is a per-run symlink in a 0700 dir; do NOT add env vars

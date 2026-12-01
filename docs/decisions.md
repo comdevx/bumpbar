@@ -65,3 +65,24 @@
 - Decision: a major npm/pnpm row gets its own Update button (single-item run) next to a copy-command icon; "Update group" and "Update all" still never run major items. Major rows always sit in a collapsible "N major updates" row (collapsed by default, state remembered), whatever the list length. macOS stays notify only (D-005).
 - Why: owner wanted to update majors from the app instead of a terminal; keeping them out of bulk runs still prevents breaking several tools by accident.
 - Rejected: majors in "Update all" (bulk breaking changes); keeping majors notify only (owner request).
+
+## D-014: Security fixes are marked, notified and explained (2026-12-01)
+- Decision: an update that closes a HIGH or CRITICAL advisory in the installed version (and whose offered version is
+  outside the vulnerable range) moves to a "Security fixes" group at the top of the popover with a severity capsule;
+  clicking the row expands the advisory details inline (one id per advisory as the link, severity, 2-line summary).
+  The existing one-per-check notification leads with security fixes; each advisory id is notified once and obeys
+  "Notify when new updates appear". Update rules do not change (D-005, D-013). Always on, no setting.
+- Sources (only the installed name + version leave the Mac): npm/pnpm via the npm registry bulk advisory endpoint;
+  uv tools via GitHub's advisory database (`/advisories?ecosystem=pip&affects=name@version`, covers ~99.7% of PyPI
+  advisories in a 353-advisory sample), with PyPI's per-version `vulnerabilities` list as a cross-check and NVD (by
+  CVE id) for the severity of the few advisories GitHub lacks; no severity found = no badge. macOS: only
+  security-only releases (Background Security Improvement / Rapid Security Response, version like `26.6.1 (a)`),
+  detail = link to Apple's security releases page. Homebrew, App Store, rustup: no data source, not covered.
+- Links are built from validated ids (GHSA -> github.com/advisories, CVE -> nvd.nist.gov, PYSEC -> osv.dev, macOS ->
+  support.apple.com/en-us/100100); URLs from payloads are never opened.
+- Also: the RESTART capsule becomes neutral grey and "Open Software Update" becomes "Software Update" on every macOS row
+  (red now means CRITICAL only; the long label wrapped).
+- Why: owner request; owner chose sources already contacted (plus NVD for completeness), HIGH/CRITICAL only, macOS kept,
+  inline details (a nested popover would take key from the MenuBarExtra window, which re-triggers `popoverOpened`).
+- Rejected: OSV.dev (adds Google as a new party); a details window or nested popover; badging every severity; badging
+  regular macOS point releases; a setting to turn it off.

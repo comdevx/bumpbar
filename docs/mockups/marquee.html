@@ -1,0 +1,506 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bumpbar marquee mockup</title>
+<!-- Frame 16Z round 2 (proposal): long row names scroll like Music's Now Playing. Standalone; popover CSS copied from menu.html.
+     JS only measures overflow, builds per-name keyframes and marks a name "rested" after two loops (the app computes the same numbers). -->
+<style>
+  :root {
+    --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+    --accent: #0a84ff;
+    --orange: #ff9f0a;
+    --red: #ff453a;
+    --green: #30d158;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 32px; font-family: var(--font);
+    background: #2b2f36; color: #e8e8e8;
+  }
+  h1 { font-size: 18px; margin: 0 0 6px; }
+  .note { font-size: 12px; color: #a8adb5; margin: 0 0 24px; max-width: 900px; line-height: 1.5; }
+  .gallery { display: flex; flex-wrap: wrap; gap: 40px; align-items: flex-start; }
+  .state h2 { font-size: 13px; font-weight: 600; margin: 0 0 4px; color: #fff; }
+  .state p { font-size: 11px; color: #a8adb5; margin: 0 0 10px; max-width: 360px; }
+
+  /* ---------- popover (the frame) ---------- */
+  .pop {
+    --bg: rgba(242, 242, 245, 0.96);
+    --fg: #1d1d1f;
+    --fg2: #6e6e73;
+    --sep: rgba(0, 0, 0, 0.10);
+    --row-hover: rgba(0, 0, 0, 0.05);
+    --btn-bg: rgba(0, 0, 0, 0.06);
+    --chip-bg: rgba(0, 0, 0, 0.06);
+    width: 360px; border-radius: 12px; overflow: hidden;
+    background: var(--bg); color: var(--fg);
+    font-size: 13px; line-height: 1.3;
+    box-shadow: 0 0 0 0.5px rgba(0,0,0,.25), 0 12px 40px rgba(0,0,0,.35);
+  }
+  .pop.dark {
+    --bg: rgba(40, 40, 44, 0.96);
+    --fg: #f5f5f7;
+    --fg2: #98989d;
+    --sep: rgba(255, 255, 255, 0.10);
+    --row-hover: rgba(255, 255, 255, 0.06);
+    --btn-bg: rgba(255, 255, 255, 0.10);
+    --chip-bg: rgba(255, 255, 255, 0.10);
+    box-shadow: 0 0 0 0.5px rgba(255,255,255,.18), 0 12px 40px rgba(0,0,0,.5);
+  }
+
+  .hdr { display: flex; align-items: center; gap: 8px; padding: 12px 12px 10px 14px; }
+  .hdr-text { flex: 1; min-width: 0; }
+  .hdr-title { font-size: 13px; font-weight: 600; }
+  .hdr-sub { font-size: 11px; color: var(--fg2); margin-top: 1px; }
+  .icon-btn {
+    width: 26px; height: 26px; border-radius: 6px; border: 0; background: transparent;
+    display: grid; place-items: center; color: var(--fg2); cursor: default;
+  }
+  .icon-btn:hover { background: var(--row-hover); }
+  .icon-btn svg { width: 15px; height: 15px; }
+  .spin { animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .list { max-height: 1000px; overflow-y: auto; border-top: 0.5px solid var(--sep); } /* real app: up to ~75% of screen height, then scrolls */
+  .group { padding: 4px 0 6px; border-bottom: 0.5px solid var(--sep); }
+  .group:last-child { border-bottom: 0; }
+  .ghdr { display: flex; align-items: center; gap: 6px; padding: 8px 12px 4px 14px; }
+  .gname { font-size: 11px; font-weight: 600; color: var(--fg2); }
+  .gcount {
+    font-size: 10px; font-weight: 600; color: var(--fg2); background: var(--chip-bg);
+    border-radius: 8px; padding: 1px 6px;
+  }
+  .gspacer { flex: 1; }
+  .link-btn {
+    font: inherit; font-size: 11px; font-weight: 500; color: var(--accent);
+    background: transparent; border: 0; padding: 2px 4px; border-radius: 4px; cursor: default;
+  }
+  .link-btn:hover { background: var(--row-hover); }
+
+  .row { display: flex; align-items: center; gap: 8px; padding: 5px 12px 5px 14px; min-height: 36px; }
+  .row:hover { background: var(--row-hover); }
+  .rtext { flex: 1; min-width: 0; }
+  .rname { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 6px; }
+  .rver { font-size: 11px; color: var(--fg2); font-variant-numeric: tabular-nums; margin-top: 1px; }
+  .rver .to { color: var(--fg); }
+  .tag {
+    font-size: 9.5px; font-weight: 700; letter-spacing: .03em; border-radius: 4px; padding: 1px 4px;
+    color: var(--orange); background: rgba(255, 159, 10, 0.16); text-transform: uppercase;
+  }
+  .tag.sec { color: var(--red); background: rgba(255, 69, 58, 0.14); }
+  .tag.lock { color: var(--fg2); background: var(--chip-bg); display: inline-flex; align-items: center; gap: 2px; text-transform: none; font-weight: 600; letter-spacing: 0; }
+  .tag.lock svg { width: 9px; height: 9px; }
+  .btn {
+    font: inherit; font-size: 12px; font-weight: 500; color: var(--fg);
+    background: var(--btn-bg); border: 0; border-radius: 6px; padding: 3px 10px; cursor: default;
+    white-space: nowrap;
+  }
+  .btn.ghost { background: transparent; color: var(--fg2); padding: 3px 6px; }
+  .btn.ghost:hover { background: var(--row-hover); }
+  .status { font-size: 11px; color: var(--fg2); display: flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .status svg { width: 12px; height: 12px; }
+  .status.ok { color: var(--green); }
+  .status.fail { color: var(--red); }
+
+  .ftr { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-top: 0.5px solid var(--sep); }
+  .primary {
+    font: inherit; font-size: 13px; font-weight: 500; color: #fff; background: var(--accent);
+    border: 0; border-radius: 6px; padding: 4px 12px; cursor: default;
+  }
+  .primary[disabled] { opacity: .45; }
+  .fspacer { flex: 1; }
+  .fnote { font-size: 11px; color: var(--fg2); }
+
+  .empty { padding: 36px 20px 32px; text-align: center; }
+  .empty svg { width: 34px; height: 34px; color: var(--green); }
+  .empty-title { font-size: 13px; font-weight: 600; margin-top: 10px; }
+  .empty-sub { font-size: 11px; color: var(--fg2); margin-top: 3px; }
+
+  .log {
+    margin: 2px 12px 8px 14px; padding: 6px 8px; border-radius: 6px; background: var(--chip-bg);
+    font: 10.5px/1.4 ui-monospace, "SF Mono", Menlo, monospace; color: var(--fg2); white-space: pre-wrap;
+  }
+
+  /* ---------- menu bar strip (icon states) ---------- */
+  .bar {
+    width: 360px; height: 24px; border-radius: 6px; padding: 0 10px;
+    display: flex; align-items: center; justify-content: flex-end; gap: 18px;
+    background: rgba(246, 246, 246, 0.92); color: #1d1d1f; font-size: 13px;
+  }
+  .bar.dark { background: rgba(30, 30, 32, 0.92); color: #f5f5f7; }
+  .mb { display: inline-flex; align-items: center; gap: 3px; height: 22px; padding: 0 6px; border-radius: 4px; }
+  .mb svg { width: 16px; height: 16px; }
+  .mb .count { font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .mb.active { background: rgba(0,0,0,.12); }
+  .bar.dark .mb.active { background: rgba(255,255,255,.18); }
+  .mb.dim { opacity: .55; }
+  .mb-cap { font-size: 10px; color: #a8adb5; text-align: center; margin-top: 4px; }
+  .bars { display: grid; gap: 14px; }
+  .bar-row { display: flex; gap: 14px; }
+  .bar-cell { display: flex; flex-direction: column; align-items: center; }
+  .bar-cell .bar { width: 80px; justify-content: center; }
+
+  /* ---------- page language switch (mockup only, not part of the app) ---------- */
+  .langbar { display: flex; gap: 6px; align-items: center; margin: 0 0 22px; font-size: 12px; color: #a8adb5; }
+  .langbar button {
+    font: inherit; color: #e8e8e8; background: #3a3f48; border: 0; border-radius: 6px; padding: 4px 10px; cursor: pointer;
+  }
+  .langbar button.on { background: var(--accent); color: #fff; }
+
+  /* ---------- settings window ---------- */
+  .win {
+    width: 460px; border-radius: 10px; overflow: hidden; background: #ececec; color: #1d1d1f;
+    font-size: 13px; box-shadow: 0 0 0 0.5px rgba(0,0,0,.3), 0 18px 50px rgba(0,0,0,.45);
+  }
+  .win-bar { height: 28px; display: flex; align-items: center; padding: 0 10px; position: relative; }
+  .lights { display: flex; gap: 8px; }
+  .lights i { width: 12px; height: 12px; border-radius: 50%; display: block; }
+  .lights i:nth-child(1) { background: #ff5f57; } .lights i:nth-child(2) { background: #febc2e; } .lights i:nth-child(3) { background: #28c840; }
+  .win-title { position: absolute; left: 0; right: 0; text-align: center; font-size: 13px; font-weight: 600; color: #4a4a4f; pointer-events: none; }
+  .form { padding: 6px 20px 20px; }
+  .fsec { margin-top: 14px; }
+  .fsec-title { font-size: 11px; font-weight: 600; color: #6e6e73; margin: 0 0 6px 4px; }
+  .fbox { background: #fff; border-radius: 8px; box-shadow: 0 0 0 0.5px rgba(0,0,0,.08); }
+  .frow { display: flex; align-items: center; gap: 10px; padding: 8px 12px; min-height: 36px; border-bottom: 0.5px solid rgba(0,0,0,.08); }
+  .frow:last-child { border-bottom: 0; }
+  .flabel { flex: 1; }
+  .fhint { font-size: 11px; color: #6e6e73; margin-top: 1px; }
+  .select {
+    font: inherit; font-size: 13px; background: #fff; border-radius: 5px; padding: 2px 22px 2px 8px; position: relative;
+    box-shadow: 0 0 0 0.5px rgba(0,0,0,.2), 0 1px 1px rgba(0,0,0,.06); white-space: nowrap;
+  }
+  .select::after { content: "⌃⌄"; position: absolute; right: 6px; top: 50%; transform: translateY(-50%); font-size: 8px; line-height: 6px; width: 6px; word-break: break-all; color: #555; }
+  .toggle { width: 32px; height: 18px; border-radius: 9px; background: #d1d1d6; position: relative; flex: none; }
+  .toggle::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+  .toggle.on { background: var(--accent); }
+  .toggle.on::after { left: 16px; }
+  .fpath { font-size: 11px; color: #6e6e73; font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+
+  /* ---------- log window (View log) ---------- */
+  .logwin { width: 640px; }
+  .logwin .win-title { font-weight: 600; }
+  .lmeta { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; padding: 10px 16px 10px; font-size: 12px; border-bottom: 0.5px solid rgba(0,0,0,.1); }
+  .lmeta dt { color: #6e6e73; }
+  .lmeta dd { margin: 0; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 11.5px; }
+  .lmeta .bad { color: #d70015; font-weight: 600; font-family: var(--font); }
+  .lbody {
+    height: 300px; overflow: auto; margin: 0; padding: 10px 16px; background: #fff;
+    font: 11px/1.5 ui-monospace, "SF Mono", Menlo, monospace; color: #1d1d1f; white-space: pre-wrap; word-break: break-all;
+  }
+  .lbody .cmd { color: #6e6e73; }
+  .lbody .err { color: #d70015; }
+  .lbody .hl { background: rgba(255, 214, 10, .35); }
+  .lfind { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-bottom: 0.5px solid rgba(0,0,0,.1); }
+  .lfind .search { flex: 1; background: #fff; border-radius: 6px; padding: 3px 8px; font-size: 12px; color: #6e6e73; box-shadow: 0 0 0 0.5px rgba(0,0,0,.2); }
+  .lfind .chk { font-size: 12px; display: flex; align-items: center; gap: 5px; }
+  .lfind .box { width: 13px; height: 13px; border-radius: 3px; background: var(--accent); display: inline-grid; place-items: center; color: #fff; font-size: 9px; }
+  .lfind .box.off { background: #fff; box-shadow: 0 0 0 0.5px rgba(0,0,0,.35); }
+  .lfoot { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-top: 0.5px solid rgba(0,0,0,.1); }
+  .lfoot .btn { background: #fff; box-shadow: 0 0 0 0.5px rgba(0,0,0,.2), 0 1px 1px rgba(0,0,0,.06); }
+  /* frame 12: Retry from the log window */
+  .lmeta .ok { color: #248a3d; font-weight: 600; font-family: var(--font); }
+  .lmeta .warn { color: #c93400; font-weight: 600; font-family: var(--font); }
+  .lmeta .run { color: #6e6e73; font-family: var(--font); display: inline-flex; align-items: center; gap: 5px; }
+  .lmeta .run svg, .primary svg { width: 12px; height: 12px; }
+  .primary.busy { display: inline-flex; align-items: center; gap: 6px; }
+  .lfoot .lnote { font-size: 11.5px; color: #6e6e73; }
+  .lfoot { min-height: 45px; }  /* same height with or without the Retry button: the window never resizes (12C) */
+
+  /* ---------- password dialog (askpass helper) ---------- */
+  .alert {
+    width: 300px; border-radius: 14px; background: rgba(236,236,236,.98); color: #1d1d1f; text-align: center;
+    padding: 20px 16px 16px; box-shadow: 0 0 0 0.5px rgba(0,0,0,.25), 0 20px 60px rgba(0,0,0,.5); font-size: 13px;
+  }
+  .alert-icon { width: 56px; height: 56px; margin: 0 auto 10px; border-radius: 13px; background: linear-gradient(#5aa9ff,#0a63d6); display: grid; place-items: center; color: #fff; position: relative; }
+  .alert-icon svg { width: 30px; height: 30px; }
+  .alert-icon .lk { position: absolute; right: -6px; bottom: -6px; width: 24px; height: 24px; border-radius: 50%; background: #fff; color: #1d1d1f; display: grid; place-items: center; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+  .alert-icon .lk svg { width: 13px; height: 13px; }
+  .alert-title { font-weight: 700; font-size: 13px; margin-bottom: 6px; }
+  .alert-text { font-size: 11px; color: #4a4a4f; line-height: 1.4; margin-bottom: 12px; }
+  .alert-field { background: #fff; border-radius: 6px; padding: 5px 8px; text-align: left; font-size: 13px; color: #1d1d1f; box-shadow: 0 0 0 3px rgba(10,132,255,.45), 0 0 0 0.5px rgba(0,0,0,.2); margin-bottom: 6px; letter-spacing: 2px; }
+  .alert-user { font-size: 11px; color: #6e6e73; text-align: left; margin-bottom: 14px; }
+  .alert-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .alert-btns .b { border-radius: 7px; padding: 5px 0; font-size: 13px; font-weight: 500; background: rgba(0,0,0,.08); }
+  .alert-btns .b.def { background: var(--accent); color: #fff; }
+  /* frame 8 dark: system dark appearance (task 13) */
+  .alert.dark { background: rgba(40, 40, 44, 0.98); color: #f5f5f7; box-shadow: 0 0 0 0.5px rgba(255,255,255,.12), 0 20px 50px rgba(0,0,0,.5); }
+  .alert.dark .alert-text { color: #c8c8cd; }
+  .alert.dark .alert-field { background: #1e1e20; color: #f5f5f7; box-shadow: 0 0 0 3px rgba(10,132,255,.55), 0 0 0 0.5px rgba(255,255,255,.25); }
+  .alert.dark .alert-user { color: #98989d; }
+  .alert.dark .alert-wrong { color: #ff6961; }
+  .alert.dark .alert-btns .b { background: rgba(255,255,255,.12); color: #f5f5f7; }
+  .alert.dark .alert-btns .b.def { background: var(--accent); color: #fff; }
+  .alert-wrong { font-size: 11px; color: #ff453a; text-align: left; margin-bottom: 4px; }
+
+  /* ---------- many updates: filter, collapsible groups, show-more ---------- */
+  .filter { margin: 0 12px 8px 14px; background: var(--btn-bg); border-radius: 6px; padding: 4px 8px; font-size: 12px; color: var(--fg2); display: flex; align-items: center; gap: 6px; }
+  .filter svg { width: 11px; height: 11px; }
+  .chev { width: 10px; height: 10px; color: var(--fg2); flex: none; transition: transform .15s; }
+  .chev.open { transform: rotate(90deg); }
+  .group.collapsed { padding-bottom: 4px; }
+  .more { display: flex; align-items: center; gap: 6px; padding: 6px 12px 6px 14px; font-size: 12px; color: var(--accent); }
+  .more .sub { color: var(--fg2); }
+  .more.major { color: var(--fg2); }
+  /* frame 13: major updates, one at a time (task 14) */
+  .more.major { cursor: default; }
+  .copy-btn { width: 24px; height: 22px; border-radius: 5px; border: 0; background: transparent; display: grid; place-items: center; color: var(--fg2); flex: none; }
+  .copy-btn svg { width: 13px; height: 13px; }
+  /* frame 15: copy feedback (task 14) */
+  .copy-btn.done { color: var(--green); }
+  .lfoot .btn.copied { color: #248a3d; }
+  /* ---------- newer Bumpbar release (task 10) ---------- */
+  .upd { display: flex; align-items: center; gap: 8px; margin: 0 12px 10px 14px; padding: 7px 6px 7px 10px; border-radius: 8px; background: rgba(10, 132, 255, 0.10); }
+  .upd > svg { width: 18px; height: 18px; color: var(--accent); flex: none; }
+  .upd-text { flex: 1; min-width: 0; }
+  .upd-title { font-size: 12px; font-weight: 600; }
+  .upd-sub { font-size: 11px; color: var(--fg2); margin-top: 1px; }
+  .upd .icon-btn { width: 20px; height: 20px; }
+  .upd .icon-btn svg { width: 9px; height: 9px; }
+  /* ---------- app version (task 10, options A/B) ---------- */
+  .fver { text-align: center; font-size: 11px; color: #6e6e73; margin-top: 16px; }
+  .popwrap { position: relative; width: 360px; }
+  .gmenu {
+    position: absolute; top: 40px; right: 10px; width: 190px; padding: 5px;
+    background: rgba(246, 246, 246, 0.98); color: #1d1d1f; border-radius: 8px; font-size: 13px;
+    box-shadow: 0 0 0 0.5px rgba(0,0,0,.22), 0 8px 24px rgba(0,0,0,.28);
+  }
+  .gmenu .mi { padding: 3px 10px; border-radius: 4px; line-height: 16px; }
+  .gmenu .mi.on { background: var(--accent); color: #fff; }
+  .gmenu .mi.dis { color: #8e8e93; }
+  .gmenu .msep { height: 1px; background: rgba(0,0,0,.1); margin: 5px 10px; }
+  .vline { display: flex; align-items: center; gap: 6px; margin: 0 12px 8px 14px; font-size: 11px; color: var(--fg2); }
+  .vline svg { width: 12px; height: 12px; color: var(--green); }
+  .badge-demo { display: flex; gap: 14px; margin-top: 10px; }
+
+  /* ---------- frame 16: security fixes (proposal, round 2) ---------- */
+  .pop .gname.secname { color: #d70015; }
+  .pop.dark .gname.secname { color: #ff6961; }
+  .tag.secbtn { cursor: default; }
+  .tag.sec.secbtn:hover, .tag.sec.secbtn.open { background: rgba(255, 69, 58, 0.30); }
+  .tag.secbtn:not(.sec):hover, .tag.secbtn:not(.sec).open { background: rgba(255, 159, 10, 0.32); }
+  .rname .nm { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .rname .tag { flex: none; }
+  .secwrap { position: relative; width: 360px; }
+  .adv-pop {
+    --bg: rgba(246, 246, 248, 0.98); --fg: #1d1d1f; --fg2: #6e6e73; --sep: rgba(0,0,0,.10); --chip-bg: rgba(0,0,0,.06);
+    position: absolute; left: 12px; width: 336px; border-radius: 10px; background: var(--bg); color: var(--fg);
+    font-size: 12px; line-height: 1.3; padding: 10px 0 8px;
+    box-shadow: 0 0 0 0.5px rgba(0,0,0,.25), 0 10px 30px rgba(0,0,0,.35);
+  }
+  .adv-pop.dark {
+    --bg: rgba(52, 52, 56, 0.98); --fg: #f5f5f7; --fg2: #a1a1a6; --sep: rgba(255,255,255,.12); --chip-bg: rgba(255,255,255,.10);
+    box-shadow: 0 0 0 0.5px rgba(255,255,255,.2), 0 10px 30px rgba(0,0,0,.5);
+  }
+  .adv-pop::before {
+    content: ""; position: absolute; top: -5px; left: var(--ax, 40px); width: 10px; height: 10px;
+    background: var(--bg); transform: rotate(45deg); box-shadow: -0.5px -0.5px 0 0 rgba(0,0,0,.18);
+  }
+  .adv-pop.dark::before { box-shadow: -0.5px -0.5px 0 0 rgba(255,255,255,.2); }
+  .adv-pop.inline { position: static; width: auto; margin: 2px 12px 8px 14px; box-shadow: none; background: var(--chip-bg); }
+  .adv-pop.inline::before { display: none; }
+  .adv-title { font-size: 12px; font-weight: 600; padding: 0 12px 8px; border-bottom: 0.5px solid var(--sep); }
+  .adv-wrap { position: relative; }
+  .adv-wrap.fade::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 30px; background: linear-gradient(to bottom, transparent, var(--bg)); pointer-events: none; }
+  .adv-list { max-height: 300px; overflow-y: auto; }
+  .adv-list::-webkit-scrollbar { width: 8px; }
+  .adv-list::-webkit-scrollbar-thumb { background: rgba(128,128,128,.55); border-radius: 4px; border: 2px solid transparent; background-clip: padding-box; }
+  .adv { padding: 8px 12px; border-bottom: 0.5px solid var(--sep); }
+  .adv:last-child { border-bottom: 0; }
+  .adv-ids { display: flex; align-items: center; gap: 8px; }
+  .adv-id { flex: 1; min-width: 0; font: 11px ui-monospace, "SF Mono", Menlo, monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sev { flex: none; font-size: 9.5px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; border-radius: 8px; padding: 1px 7px; }
+  .sev.high { color: #c93400; background: rgba(255, 159, 10, 0.20); }
+  .sev.critical { color: #fff; background: #d70015; }
+  .sev.unknown { color: var(--fg2); background: var(--chip-bg); text-transform: none; letter-spacing: 0; font-weight: 600; font-size: 10px; }
+  .adv-pop.dark .sev.high { color: #ffb340; background: rgba(255, 159, 10, 0.22); }
+  .adv-pop.dark .sev.critical { background: #ff453a; color: #fff; }
+  .adv-sum { margin-top: 3px; color: var(--fg); word-break: break-word; }
+  .adv-fix { margin-top: 3px; font-size: 11px; color: var(--fg2); }
+  .adv-fix a, .adv-one a { color: var(--accent); text-decoration: none; }
+  .adv-one { padding: 0 12px 2px; }
+  .adv-one .adv-fix { margin-top: 6px; }
+  .fval { color: var(--fg); }
+  .tag.secbtn.hi { color: #a04d00; background: rgba(255, 159, 10, 0.20); }
+  .pop.dark .tag.secbtn.hi { color: #ffb340; }
+  .row.hov { background: var(--row-hover); }
+  .btn.dis { opacity: .45; }
+  .adv-id a { color: var(--accent); cursor: default; }
+  .adv-pop.inline .adv-list { max-height: none; overflow: visible; }
+  .sidebyside { display: flex; gap: 28px; align-items: flex-start; }
+  .sidebyside > div > p { margin: 0 0 6px; }
+  .desk { width: 420px; padding: 24px 20px; border-radius: 12px; background: linear-gradient(135deg,#6b7fb8,#a98fc9 55%,#e0a0a8); display: grid; gap: 14px; justify-items: end; }
+  .desk.dark { background: linear-gradient(135deg,#1c2338,#2d2547 55%,#40283a); }
+  .notif { width: 344px; display: flex; gap: 10px; align-items: flex-start; padding: 11px 12px; border-radius: 16px; background: rgba(246,246,248,.82); color: #1d1d1f; box-shadow: 0 0 0 0.5px rgba(0,0,0,.18), 0 8px 24px rgba(0,0,0,.25); }
+  .desk.dark .notif { background: rgba(50,50,54,.86); color: #f5f5f7; box-shadow: 0 0 0 0.5px rgba(255,255,255,.14), 0 8px 24px rgba(0,0,0,.4); }
+  .notif-icon { width: 36px; height: 36px; border-radius: 9px; background: linear-gradient(#5aa9ff,#0a63d6); color: #fff; display: grid; place-items: center; flex: none; }
+  .notif-icon svg { width: 20px; height: 20px; }
+  .notif-text { flex: 1; min-width: 0; }
+  .notif-title { font-size: 13px; font-weight: 600; }
+  .notif-body { font-size: 13px; margin-top: 1px; line-height: 1.3; }
+  .notif-time { font-size: 11px; color: #6e6e73; flex: none; }
+  .desk.dark .notif-time { color: #a1a1a6; }
+
+  /* ---------- frame 16X: "this row opens" cue (proposal, three variants) ---------- */
+  .rname .chev { margin-left: -2px; }
+  .rname .chev.lead { margin-left: 0; margin-right: -2px; }
+  .rver.cue { display: flex; align-items: center; min-width: 0; }
+  .rver.cue .vtxt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rver.cue .lnk { flex: none; display: inline-flex; align-items: center; gap: 3px; color: var(--accent); white-space: nowrap; }
+  .rver.cue .lnk .chev { width: 8px; height: 8px; color: var(--accent); }
+  .xnote { font-size: 11px; color: #a8adb5; margin: 0 0 10px; max-width: 760px; line-height: 1.45; }
+  .xcap { font-size: 11px; color: #a8adb5; margin: 0 0 6px; }
+
+  /* ---------- frame 16X-C round 2 / 16Y: leading chevron inside the text column ---------- */
+  .rtext.lx { position: relative; padding-left: 16px; }
+  .rtext.lx .chev { position: absolute; left: 0; top: 4px; }
+  .xcap2 { font-size: 11px; color: #a8adb5; margin: 0 0 6px; }
+@property --fl { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --fr { syntax: "<length>"; inherits: false; initial-value: 0px; }
+/* ---------- 16Z marquee ---------- */
+.nm { transition: opacity .075s; }
+.nm.leaving { opacity: 0; }                       /* leaving mid-scroll: fade out 75 ms, reset, fade in 75 ms = 0.15 s */
+.nm .c2 { display: none; }
+.nm .mq { display: inline; }
+.row:focus-visible, .row.focus { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 6px; }
+/* .go is added by script 0.6 s after the pointer enters the text column (or the row gets focus), so the ellipsis stays until the
+   first frame of motion. The mask and its edges (--fl/--fr) live on .nm itself: the properties are not inherited. */
+.nm.over.go {
+  text-overflow: clip;
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--fl), #000 calc(100% - var(--fr)), transparent 100%);
+          mask-image: linear-gradient(to right, transparent 0, #000 var(--fl), #000 calc(100% - var(--fr)), transparent 100%);
+  animation: var(--kfm) var(--dur) linear var(--iter) both;
+  animation-delay: calc(-1 * var(--t, 0s));
+}
+.nm.over.go .mq {
+  display: inline-block; white-space: nowrap; will-change: transform;
+  animation: var(--kf) var(--dur) linear var(--iter) both;
+  animation-delay: calc(-1 * var(--t, 0s));
+}
+.nm.over.go.loop .c2 { display: inline-block; margin-left: 24px; }   /* 24 pt gap, long overflows only */
+.freeze .nm.over.go, .freeze .nm.over.go .mq { animation-play-state: paused !important; }
+.fake-tip { position: absolute; left: 60px; top: 70px; z-index: 5; background: #f7f7f7; color: #1d1d1f; font-size: 11px; padding: 2px 6px; border-radius: 4px; box-shadow: 0 0 0 .5px rgba(0,0,0,.3), 0 3px 8px rgba(0,0,0,.3); white-space: nowrap; }
+.rm { position: relative; width: 360px; padding-bottom: 34px; }
+.cap { font-size: 11px; color: #a8adb5; margin: 0 0 6px; max-width: 360px; line-height: 1.45; }
+.badge { display: inline-block; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 4px; background: #0a84ff; color: #fff; margin-right: 6px; }
+.var { margin-bottom: 44px; }
+.var h2 { font-size: 15px; }
+.keys { font-size: 12px; color: #c4c8cf; line-height: 1.6; max-width: 900px; margin: 0 0 24px; padding-left: 18px; }
+</style></head><body>
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="i-down" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 4.6v6M5.4 8.4 8 11l2.6-2.6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.46-3.54M13 2.8v2.9h-2.9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 1.8v1.8M8 12.4v1.8M1.8 8h1.8M12.4 8h1.8M3.6 3.6l1.3 1.3M11.1 11.1l1.3 1.3M3.6 12.4l1.3-1.3M11.1 4.9l1.3-1.3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
+    <symbol id="i-check" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="m5.2 8.2 1.9 1.9 3.8-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-x" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="m5.8 5.8 4.4 4.4M10.2 5.8l-4.4 4.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 16 16"><rect x="3.2" y="7" width="9.6" height="7" rx="1.6" fill="currentColor"/><path d="M5.3 7V5.2a2.7 2.7 0 0 1 5.4 0V7" fill="none" stroke="currentColor" stroke-width="1.5"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 16 16"><path d="m6 3.5 4.5 4.5L6 12.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m10.4 10.4 3.4 3.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-up" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 11.4v-6M5.4 7.6 8 5l2.6 2.6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-close" viewBox="0 0 16 16"><path d="m3 3 10 10M13 3 3 13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 16 16"><rect x="5.2" y="5.2" width="8.4" height="8.4" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10.8 3.6V3.4a1.2 1.2 0 0 0-1.2-1.2H3.4a1.2 1.2 0 0 0-1.2 1.2v6.2a1.2 1.2 0 0 0 1.2 1.2h.2" fill="none" stroke="currentColor" stroke-width="1.4"/></symbol>
+    <symbol id="i-spin" viewBox="0 0 16 16"><path d="M8 1.8a6.2 6.2 0 1 0 6.2 6.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  </defs>
+</svg>
+<h1>16Z. Long names scroll (marquee) - proposal, round 2</h1>
+<p class="note">Owner request: "if a name is too long, let it scroll". Open this file in a browser and hover the text of the long rows. Light and dark side by side.</p>
+<ul class="keys">
+<li>At rest a long name is truncated with an ellipsis exactly as today; nothing moves by itself.</li>
+<li>Trigger: the pointer over the row's text column (name and version line area). Hovering Copy, Update or Software Update does not start it.</li>
+<li>Motion, like Music's Now Playing: 0.6 s after the pointer enters (the ellipsis stays until the first frame of motion) the name moves. Long overflow (40 pt or more): it scrolls left at about 30 pt/s and a second copy enters from the right after a 24 pt gap and stops at the start position; no rewind; at most two loops. Small overflow (under 40 pt, e.g. macOS): played once, an eased glide left by the overflow plus 8 pt (at least 1.2 s), hold 1.5 s, glide back at the same eased speed. The second copy is hidden from accessibility.</li>
+<li>After that the name rests at the ellipsis until the pointer leaves and comes back. Leaving mid-scroll fades the name back to rest over 0.15 s.</li>
+<li>The clipped edges fade over 16 pt (soft mask) while scrolling, instead of an ellipsis.</li>
+<li>A row whose details are open never scrolls.</li>
+<li>Reduce Motion on: no scrolling; the tooltip (title) with the full name appears on hover. Without Reduce Motion there is no tooltip.</li>
+<li><b>Only row names move.</b> Version lines, group names, the banner, the capsule, the chevron and all buttons never move.</li>
+<li>Focus: a focused row (Full Keyboard Access) scrolls like a hovered one.</li>
+<li>During a run: when a row's trailing control changes (Update becomes a status), the overflow is measured again; a name that now fits stops moving.</li>
+<li>VoiceOver always reads the full name once (the second copy is aria-hidden).</li>
+</ul>
+
+<section class="var" id="f-marquee"><h2><span class="badge">A</span>Scroll on hover</h2>
+<div class="sidebyside"><div><div class="cap">Light, hover the text of a long row. Names that fit (@playwright/mcp, flutter, ZeroTier One) never move.</div><div id="a-light"><div class="pop "><div class="hdr"><div class="hdr-text"><div class="hdr-title">11 updates available</div><div class="hdr-sub">Last checked today 09:00 · next tomorrow 09:00</div></div><button class="icon-btn"><svg><use href="#i-refresh"/></svg></button><button class="icon-btn"><svg><use href="#i-gear"/></svg></button></div><div class="vline"><svg><use href="#i-check"/></svg><span>Bumpbar 0.3.0 · latest version</span></div><div class="list">
+<div class="group"><div class="ghdr"><span class="gname secname">Security fixes</span><span class="gcount">3</span><span class="gspacer"></span></div>
+<div class="row" tabindex="0"><div class="rtext lx"><svg class="chev"><use href="#i-chev"/></svg><div class="rname"><span class="nm"><span class="mq"><span class="c1">@playwright/mcp</span><span class="c2" aria-hidden="true">@playwright/mcp</span></span></span> <span class="tag sec secbtn">critical</span></div><div class="rver">npm · 0.0.41 → <span class="to">0.0.86</span> · major</div></div><button class="copy-btn" title="Copy command"><svg><use href="#i-copy"/></svg></button><button class="btn">Update</button></div>
+<div class="row" tabindex="0"><div class="rtext lx"><svg class="chev"><use href="#i-chev"/></svg><div class="rname"><span class="nm"><span class="mq"><span class="c1">@modelcontextprotocol/server-sequential-thinking</span><span class="c2" aria-hidden="true">@modelcontextprotocol/server-sequential-thinking</span></span></span> <span class="tag secbtn hi">high</span></div><div class="rver">npm · 2024.12.1 → <span class="to">2025.7.1</span></div></div><button class="copy-btn" title="Copy command"><svg><use href="#i-copy"/></svg></button><button class="btn">Update</button></div>
+<div class="row" tabindex="0"><div class="rtext lx"><svg class="chev"><use href="#i-chev"/></svg><div class="rname"><span class="nm"><span class="mq"><span class="c1">macOS Tahoe 26.6.1 (a)</span><span class="c2" aria-hidden="true">macOS Tahoe 26.6.1 (a)</span></span></span> <span class="tag sec secbtn">security</span></div><div class="rver">26.6.1 → <span class="to">26.6.1 (a)</span></div></div><button class="btn ghost">Software Update</button></div>
+</div>
+<div class="group"><div class="ghdr"><span class="gname">Homebrew</span><span class="gcount">8</span><span class="gspacer"></span><button class="link-btn">Update group</button></div>
+<div class="row" tabindex="0"><div class="rtext"><div class="rname"><span class="nm"><span class="mq"><span class="c1">font-jetbrains-mono-nerd-font-propo-complete-edition</span><span class="c2" aria-hidden="true">font-jetbrains-mono-nerd-font-propo-complete-edition</span></span></span></div><div class="rver">3.3.0 → <span class="to">3.4.0</span></div></div><button class="btn">Update</button></div>
+<div class="row" tabindex="0"><div class="rtext"><div class="rname"><span class="nm"><span class="mq"><span class="c1">flutter</span><span class="c2" aria-hidden="true">flutter</span></span></span></div><div class="rver">3.29.3 → <span class="to">3.50.1</span></div></div><button class="btn">Update</button></div>
+<div class="row" tabindex="0"><div class="rtext"><div class="rname"><span class="nm"><span class="mq"><span class="c1">ZeroTier One</span><span class="c2" aria-hidden="true">ZeroTier One</span></span></span> <span class="tag lock"><svg><use href="#i-lock"/></svg>password</span></div><div class="rver">1.16.1 → <span class="to">1.16.2</span></div></div><button class="btn">Update</button></div>
+<div class="more">Show 5 more <span class="sub">· wget, jq, ripgrep…</span></div>
+</div></div><div class="ftr"><button class="primary">Update all (8)</button><span class="fnote">1 asks for password · 3 skipped</span><span class="fspacer"></span></div></div></div></div><div><div class="cap">Dark</div><div id="a-dark"><div class="pop dark"><div class="hdr"><div class="hdr-text"><div class="hdr-title">11 updates available</div><div class="hdr-sub">Last checked today 09:00 · next tomorrow 09:00</div></div><button class="icon-btn"><svg><use href="#i-refresh"/></svg></button><button class="icon-btn"><svg><use href="#i-gear"/></svg></button></div><div class="vline"><svg><use href="#i-check"/></svg><span>Bumpbar 0.3.0 · latest version</span></div><div class="list">
+<div class="group"><div class="ghdr"><span class="gname secname">Security fixes</span><span class="gcount">3</span><span class="gspacer"></span></div>
+<div class="row" tabindex="0"><div class="rtext lx"><svg class="chev"><use href="#i-chev"/></svg><div class="rname"><span class="nm"><span class="mq"><span class="c1">@playwright/mcp</span><span class="c2" aria-hidden="true">@playwright/mcp</span></span></span> <span class="tag sec secbtn">critical</span></div><div class="rver">npm · 0.0.41 → <span class="to">0.0.86</span> · major</div></div><button class="copy-btn" title="Copy command"><svg><use href="#i-copy"/></svg></button><button class="btn">Update</button></div>
+<div class="row" tabindex="0"><div class="rtext lx"><svg class="chev"><use href="#i-chev"/></svg><div class="rname"><span class="nm"><span class="mq"><span class="c1">@modelcontextprotocol/server-sequential-thinking</span><span class="c2" aria-hidden="true">@modelcontextprotocol/server-sequential-thinking</span></span></span> <span class="tag secbtn hi">high</span></div><div class="rver">npm · 2024.12.1 → <span class="to">2025.7.1</span></div></div><button class="copy-btn" title="Copy command"><svg><use href="#i-copy"/></svg></button><button class="btn">Update</button></div>
+<div class="row" tabindex="0"><div class="rtext lx"><svg class="chev"><use href="#i-chev"/></svg><div class="rname"><span class="nm"><span class="mq"><span class="c1">macOS Tahoe 26.6.1 (a)</span><span class="c2" aria-hidden="true">macOS Tahoe 26.6.1 (a)</span></span></span> <span class="tag sec secbtn">security</span></div><div class="rver">26.6.1 → <span class="to">26.6.1 (a)</span></div></div><button class="btn ghost">Software Update</button></div>
+</div>
+<div class="group"><div class="ghdr"><span class="gname">Homebrew</span><span class="gcount">8</span><span class="gspacer"></span><button class="link-btn">Update group</button></div>
+<div class="row" tabindex="0"><div class="rtext"><div class="rname"><span class="nm"><span class="mq"><span class="c1">font-jetbrains-mono-nerd-font-propo-complete-edition</span><span class="c2" aria-hidden="true">font-jetbrains-mono-nerd-font-propo-complete-edition</span></span></span></div><div class="rver">3.3.0 → <span class="to">3.4.0</span></div></div><button class="btn">Update</button></div>
+<div class="row" tabindex="0"><div class="rtext"><div class="rname"><span class="nm"><span class="mq"><span class="c1">flutter</span><span class="c2" aria-hidden="true">flutter</span></span></span></div><div class="rver">3.29.3 → <span class="to">3.50.1</span></div></div><button class="btn">Update</button></div>
+<div class="row" tabindex="0"><div class="rtext"><div class="rname"><span class="nm"><span class="mq"><span class="c1">ZeroTier One</span><span class="c2" aria-hidden="true">ZeroTier One</span></span></span> <span class="tag lock"><svg><use href="#i-lock"/></svg>password</span></div><div class="rver">1.16.1 → <span class="to">1.16.2</span></div></div><button class="btn">Update</button></div>
+<div class="more">Show 5 more <span class="sub">· wget, jq, ripgrep…</span></div>
+</div></div><div class="ftr"><button class="primary">Update all (8)</button><span class="fnote">1 asks for password · 3 skipped</span><span class="fspacer"></span></div></div></div></div></div></section>
+
+<section class="var" id="f-marquee-open"><h2>Open details never scroll</h2>
+<p class="note">The row is hovered, but its details are open, so the name stays truncated with the ellipsis.</p>
+<div id="open"><div class="pop "><div class="hdr"><div class="hdr-text"><div class="hdr-title">11 updates available</div><div class="hdr-sub">Last checked today 09:00 · next tomorrow 09:00</div></div><button class="icon-btn"><svg><use href="#i-refresh"/></svg></button><button class="icon-btn"><svg><use href="#i-gear"/></svg></button></div><div class="vline"><svg><use href="#i-check"/></svg><span>Bumpbar 0.3.0 · latest version</span></div><div class="list">
+<div class="group"><div class="ghdr"><span class="gname secname">Security fixes</span><span class="gcount">3</span><span class="gspacer"></span></div>
+<div class="row" tabindex="0"><div class="rtext lx"><svg class="chev"><use href="#i-chev"/></svg><div class="rname"><span class="nm"><span class="mq"><span class="c1">@playwright/mcp</span><span class="c2" aria-hidden="true">@playwright/mcp</span></span></span> <span class="tag sec secbtn">critical</span></div><div class="rver">npm · 0.0.41 → <span class="to">0.0.86</span> · major</div></div><button class="copy-btn" title="Copy command"><svg><use href="#i-copy"/></svg></button><button class="btn">Update</button></div>
+<div class="row isopen hov" tabindex="0"><div class="rtext lx hov"><svg class="chev open"><use href="#i-chev"/></svg><div class="rname"><span class="nm"><span class="mq"><span class="c1">@modelcontextprotocol/server-sequential-thinking</span><span class="c2" aria-hidden="true">@modelcontextprotocol/server-sequential-thinking</span></span></span> <span class="tag secbtn hi open">high</span></div><div class="rver">npm · 2024.12.1 → <span class="to">2025.7.1</span></div></div><button class="copy-btn" title="Copy command"><svg><use href="#i-copy"/></svg></button><button class="btn">Update</button></div><div class="adv-pop inline"><div class="adv-title">Fixes 1 vulnerability</div><div class="adv-wrap"><div class="adv-list"><div class="adv"><div class="adv-ids"><span class="adv-id"><a>GHSA-7gfc-8cq8-jh5f</a></span><span class="sev high">HIGH</span></div><div class="adv-sum">Path traversal in a file-reading tool lets a prompt read files outside the allowed directory</div></div></div></div></div>
+<div class="row" tabindex="0"><div class="rtext lx"><svg class="chev"><use href="#i-chev"/></svg><div class="rname"><span class="nm"><span class="mq"><span class="c1">macOS Tahoe 26.6.1 (a)</span><span class="c2" aria-hidden="true">macOS Tahoe 26.6.1 (a)</span></span></span> <span class="tag sec secbtn">security</span></div><div class="rver">26.6.1 → <span class="to">26.6.1 (a)</span></div></div><button class="btn ghost">Software Update</button></div>
+</div>
+<div class="group"><div class="ghdr"><span class="gname">Homebrew</span><span class="gcount">8</span><span class="gspacer"></span><button class="link-btn">Update group</button></div>
+<div class="row" tabindex="0"><div class="rtext"><div class="rname"><span class="nm"><span class="mq"><span class="c1">font-jetbrains-mono-nerd-font-propo-complete-edition</span><span class="c2" aria-hidden="true">font-jetbrains-mono-nerd-font-propo-complete-edition</span></span></span></div><div class="rver">3.3.0 → <span class="to">3.4.0</span></div></div><button class="btn">Update</button></div>
+<div class="row" tabindex="0"><div class="rtext"><div class="rname"><span class="nm"><span class="mq"><span class="c1">flutter</span><span class="c2" aria-hidden="true">flutter</span></span></span></div><div class="rver">3.29.3 → <span class="to">3.50.1</span></div></div><button class="btn">Update</button></div>
+<div class="row" tabindex="0"><div class="rtext"><div class="rname"><span class="nm"><span class="mq"><span class="c1">ZeroTier One</span><span class="c2" aria-hidden="true">ZeroTier One</span></span></span> <span class="tag lock"><svg><use href="#i-lock"/></svg>password</span></div><div class="rver">1.16.1 → <span class="to">1.16.2</span></div></div><button class="btn">Update</button></div>
+<div class="more">Show 5 more <span class="sub">· wget, jq, ripgrep…</span></div>
+</div></div><div class="ftr"><button class="primary">Update all (8)</button><span class="fnote">1 asks for password · 3 skipped</span><span class="fspacer"></span></div></div></div></section>
+
+<section class="var" id="f-marquee-rm"><h2>Reduce Motion fallback</h2>
+<p class="note">No scrolling; hovering the truncated name shows the full text as a tooltip (drawn here; in the app it is the system help tag).</p>
+<div class="rm" id="rm"><div class="pop"><div class="list"><div class="group"><div class="ghdr"><span class="gname secname">Security fixes</span><span class="gcount">1</span></div>
+<div class="row" tabindex="0"><div class="rtext lx hov"><svg class="chev"><use href="#i-chev"/></svg><div class="rname"><span class="nm"><span class="mq"><span class="c1">macOS Tahoe 26.6.1 (a)</span><span class="c2" aria-hidden="true">macOS Tahoe 26.6.1 (a)</span></span></span> <span class="tag sec secbtn">security</span></div><div class="rver">26.6.1 → <span class="to">26.6.1 (a)</span></div></div><button class="btn ghost">Software Update</button></div>
+</div></div></div><div class="fake-tip">macOS Tahoe 26.6.1 (a)</div></div></section>
+
+<script>
+const SPEED=30, START=600, MINT=1.2, HOLD=1.5, EXTRA=8, GAP=24, FADE=16, SMALL=40, HOLDL=0.6;
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const css=[];
+const kf=(name,fr,tf)=>'@keyframes '+name+'{'+fr.join('')+'}';
+document.querySelectorAll('.nm').forEach((n,i)=>{
+  const c1=n.querySelector('.c1'), row=n.closest('.row'), col=n.closest('.rtext');
+  if(n.scrollWidth<=n.clientWidth+0.5) return;            // fits: never moves
+  if(reduce) n.title=c1.textContent;                       // tooltip only under Reduce Motion
+  if(row.classList.contains('isopen')) return;             // open details: never scrolls
+  const w=c1.getBoundingClientRect().width, cw=n.clientWidth, d=w-cw, k='mq'+i;
+  n.classList.add('over');
+  n.style.setProperty('--kf',k); n.style.setProperty('--kfm',k+'m');
+  let TT;
+  if(d<SMALL){                                              // small overflow: one eased glide, hold, glide back
+    const x=d+EXTRA, S=Math.max(MINT,x/SPEED); TT=2*S+HOLD;
+    const p=t=>(t/TT*100).toFixed(3)+'%', E='animation-timing-function:ease-in-out;', L='animation-timing-function:linear;';
+    css.push('@keyframes '+k+'{0%{transform:translateX(0);'+E+'}'+p(S)+'{transform:translateX(-'+x.toFixed(1)+'px);'+L+'}'+p(S+HOLD)+'{transform:translateX(-'+x.toFixed(1)+'px);'+E+'}100%{transform:translateX(0)}}');
+    css.push('@keyframes '+k+'m{0%{--fl:0px;--fr:'+FADE+'px;'+E+'}'+p(S)+'{--fl:'+FADE+'px;--fr:0px;'+L+'}'+p(S+HOLD)+'{--fl:'+FADE+'px;--fr:0px;'+E+'}100%{--fl:0px;--fr:'+FADE+'px}}');
+    n.style.setProperty('--iter','1');
+    n.dataset.mid=(S*0.6).toFixed(3); n.dataset.end=(S+0.6).toFixed(3);
+  } else {                                                  // long overflow: Music-style loop, at most twice
+    const D=w+GAP, s=D/SPEED; TT=s+HOLDL; n.classList.add('loop');
+    const p=t=>(t/TT*100).toFixed(3)+'%', e=0.3;
+    css.push('@keyframes '+k+'{0%{transform:translateX(0)}'+p(s)+',100%{transform:translateX(-'+D.toFixed(1)+'px)}}');
+    css.push('@keyframes '+k+'m{0%{--fl:0px;--fr:'+FADE+'px}'+p(e)+','+p(s-e)+'{--fl:'+FADE+'px;--fr:'+FADE+'px}'+p(s)+',100%{--fl:0px;--fr:'+FADE+'px}}');
+    n.style.setProperty('--iter','2');
+    const at=x=>(x/SPEED).toFixed(3);
+    n.dataset.mid=at(w*0.35); n.dataset.loop=at(D-cw*0.6);
+  }
+  n.style.setProperty('--dur',TT.toFixed(2)+'s');
+  let timer=null;
+  const start=()=>{ if(reduce||n.classList.contains('rested')||n.classList.contains('go')) return; clearTimeout(timer); timer=setTimeout(()=>n.classList.add('go'),START); };
+  const stop=()=>{ clearTimeout(timer); n.classList.remove('rested');
+    if(n.classList.contains('go')){ n.classList.add('leaving'); setTimeout(()=>{ n.classList.remove('go'); n.classList.remove('leaving'); },75); } };
+  col.addEventListener('mouseenter',start); col.addEventListener('mouseleave',stop);   // text column only, not the buttons
+  row.addEventListener('focus',start); row.addEventListener('blur',stop);              // Full Keyboard Access
+  n.querySelector('.mq').addEventListener('animationend',()=>{ n.classList.remove('go'); n.classList.add('rested'); });
+});
+const s=document.createElement('style'); s.textContent=css.join('\n'); document.head.appendChild(s);
+</script></body></html>

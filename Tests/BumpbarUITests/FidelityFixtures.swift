@@ -137,6 +137,60 @@ enum Fixtures {
         return m.popoverState
     }
 
+    // MARK: Frame 16: security fixes (mockup "Bumpbar 0.3.0 · latest version")
+
+    static func securityModel(_ results: [SourceResult]) -> AppModel { model(results: results, version: "0.3.0") }
+    /// 16A / 16B: 11 updates, two security rows.
+    static func security() -> PopoverState { securityModel(QAFixtures.security).popoverState }
+    /// 16I / 16J: the same list with the details of the critical row open.
+    static func securityOpen() -> PopoverState {
+        let m = securityModel(QAFixtures.security)
+        m.toggleSecurityDetails(QAFixtures.nextSecurity.id)
+        return m.popoverState
+    }
+    /// 16S: a point release and a security-only release.
+    static func securityMacos() -> PopoverState { securityModel(QAFixtures.securityMacos).popoverState }
+    /// 16T: five updates, the macOS security row open.
+    static func securityMacosOpen() -> PopoverState {
+        let results = [target(.homebrew, [flutter]), target(.npm, [QAFixtures.serveSecurity, firebase, playwright]), target(.macOS, [QAFixtures.macSecurity])]
+        let m = securityModel(results)
+        m.toggleSecurityDetails(QAFixtures.macSecurity.id)
+        return m.popoverState
+    }
+    /// 16O: six security rows (2 critical, 3 high, macOS) among 15 updates.
+    static func securitySix() -> PopoverState {
+        func adv(_ id: String, _ s: AdvisorySeverity) -> [SecurityAdvisory] { [QAFixtures.advisory(id, s, "Fixture advisory")] }
+        let pm2 = UpdateItem(source: .npm, name: "pm2", currentVersion: "5.4.0", latestVersion: "6.0.5", notifyOnly: .major, advisories: adv("CVE-2025-30001", .critical))
+        let http = UpdateItem(source: .npm, name: "http-server", currentVersion: "14.1.0", latestVersion: "14.1.2", advisories: adv("CVE-2025-30002", .high))
+        let tsx = UpdateItem(source: .npm, name: "tsx", currentVersion: "4.19.0", latestVersion: "4.19.4", advisories: adv("CVE-2025-30003", .high))
+        let results = [target(.homebrew, [flutter, zerotier]),
+                       target(.npm, [QAFixtures.nextSecurity, pm2, http, QAFixtures.serveSecurity, tsx, playwrightMcp, firebase, playwright, npmMajor]),
+                       target(.rustup, [rustStable, rustup]), target(.macOS, [QAFixtures.macSecurity, macTahoe])]
+        return securityModel(results).popoverState
+    }
+
+    /// 16G / 16Q: 37 updates, banner, filter, collapsed groups, three security rows.
+    static func securityPileup() -> PopoverState {
+        let m = securityModel(QAFixtures.securityMany)
+        m.qaShowRelease(LatestRelease(version: "0.4.0", pageURL: URL(string: "https://github.com/comdevx/bumpbar/releases/tag/v0.4.0")!), running: "0.3.0")
+        for g in [UpdateGroup.homebrew, .appStore, .pnpm, .rustUv, .macOS] { m.toggleGroup(String(g.rawValue)) }
+        return m.popoverState
+    }
+
+    /// 16L-1 (run, light): "Updating 1 of 8", serve updating, `next` not in the run (disabled Update). The mockup's
+    /// Homebrew group lists ZeroTier One inline; the app puts it in "Needs password", so the group is rebuilt to match.
+    static func securityRunning() -> PopoverState {
+        let m = securityModel(QAFixtures.security)
+        m.restoreRun(items: QAFixtures.securityRun(failed: false), running: true)
+        var s = m.popoverState
+        let sec = s.groups.first { $0.isSecurity }!
+        let flutter = s.groups.first { $0.title == "Homebrew" }!.rows[0]
+        var zt = s.groups.first { $0.id == "password" }!.rows[0]
+        zt.sourcePrefix = nil
+        s.groups = [sec, GroupState(id: "0", title: "Homebrew", count: 2, rows: [flutter, zt])]
+        return s
+    }
+
     static func settingsModel() -> AppModel {
         let d = isolatedDefaults()
         d.set(true, forKey: "openAtLogin")

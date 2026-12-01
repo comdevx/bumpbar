@@ -21,7 +21,8 @@ public struct PopoverRoot: View {
                 openSettings: { [openWindow] in NSApp.activate(ignoringOtherApps: true); openWindow(id: WindowID.settings) },
                 openLog: { [openWindow] in NSApp.activate(ignoringOtherApps: true); openWindow(id: WindowID.log) }),
             maxListHeight: max(240, (NSScreen.main?.visibleFrame.height ?? 900) * 0.75 - 195))
-        .background(WindowFitter(onShow: { [model] in model.popoverOpened() }, statusItemWindow: statusItemWindow))
+        .background(WindowFitter(onShow: { [model] in model.popoverOpened() }, statusItemWindow: statusItemWindow,
+                                 onHide: { [model] in model.popoverClosed() }))
     }
 }
 
@@ -100,6 +101,7 @@ public final class AppServices {
                                checker: SourceChecker(runner: runner), runner: updater,
                                defaults: qaDefaults ?? .standard, notifier: notifier, resultsStore: resultsStore,
                                runStateStore: runStateStore, releaseFetcher: GitHubReleaseFetcher(),
+                               advisoryFetcher: URLSessionAdvisoryFetcher(), notifiedStore: NotifiedAdvisoryStore(),
                                loginItem: qaOpen == nil ? ServiceLoginItem() : QALoginItem())
         if qaOpen == nil { model.restoreAtLaunch() }
         // QA and demo launches never start a real check by opening the popover.
@@ -107,7 +109,12 @@ public final class AppServices {
         model.confirmQuitDuringRun = { Self.confirmQuit() }
         model.beforeTerminate = { [broker] in broker.wipe() }
         model.terminateApp = { NSApp.terminate(nil) }
-        notifier.onClick = { StatusItemPopover.open() }
+        Self.wireNotificationClick(notifier) { StatusItemPopover.open() }
+    }
+
+    /// A click on a notification opens the popover (task 15 inventory row N1).
+    static func wireNotificationClick(_ notifier: UserNotifier, open: @escaping @MainActor () -> Void) {
+        notifier.onClick = open
     }
 
     /// Builds the app model; the single place that decides whether it gets the real results store. QA and demo
@@ -115,11 +122,13 @@ public final class AppServices {
     static func makeModel(arguments: [String], environment: [String: String],
                           checker: any Checking, runner: any Updating, defaults: UserDefaults,
                           notifier: (any Notifying)?, resultsStore: ResultsStore, runStateStore: RunStateStore?,
-                          releaseFetcher: (any ReleaseFetching)? = nil, loginItem: (any LoginItemControlling)?) -> AppModel {
+                          releaseFetcher: (any ReleaseFetching)? = nil, advisoryFetcher: (any AdvisoryFetching)? = nil,
+                          notifiedStore: NotifiedAdvisoryStore? = nil, loginItem: (any LoginItemControlling)?) -> AppModel {
         let real = persistsResults(arguments: arguments, environment: environment)
         return AppModel(checker: checker, runner: runner, defaults: defaults,
                         notifier: notifier, resultsStore: real ? resultsStore : nil, runStateStore: runStateStore,
-                        loginItem: loginItem, releaseFetcher: real ? releaseFetcher : nil)
+                        loginItem: loginItem, releaseFetcher: real ? releaseFetcher : nil,
+                        advisoryFetcher: real ? advisoryFetcher : nil, notifiedStore: real ? notifiedStore : nil)
     }
 
     /// Same predicate decides the network: QA and demo launches get NO release fetcher (no request to GitHub).

@@ -1,4 +1,5 @@
 import SwiftUI
+import BumpbarCore
 
 public struct PopoverView: View {
     public let state: PopoverState
@@ -286,7 +287,7 @@ struct GroupView: View {
                     .foregroundStyle(theme.fg2).frame(width: 10, height: 10)
                     .rotationEffect(.degrees(collapsed ? 0 : 90))
             }
-            Text(group.title).font(.ui(11, .semibold)).foregroundStyle(theme.fg2)
+            Text(group.title).font(.ui(11, .semibold)).foregroundStyle(group.isSecurity ? theme.securityTitle : theme.fg2)
                 .line(Metric.lh(11)).fixedSize()
                 .measured("group-name", fontSize: 11)
             Text("\(group.count)").font(.ui(10, .semibold)).foregroundStyle(theme.fg2)
@@ -355,26 +356,46 @@ struct RowView: View {
     let row: RowState
     let actions: PopoverActions
     @Environment(\.colorScheme) private var scheme
+    @State private var hovering = false
+    /// The pointer is over the text column (name, version line, chevron), not over Copy / Update / Software Update.
+    @State private var columnHover = false
+    @FocusState private var columnFocused: Bool
+    @Environment(\.rowInteractionForce) private var force
 
     private var theme: Theme { Theme(scheme: scheme) }
 
+    /// Security rows toggle their inline details with the whole text column. Status rows of a run do not (they keep
+    /// the chevron's indent, 16Y-D); security rows outside the run keep the toggle with a disabled Update.
+    private var togglesDetails: Bool {
+        if case .status = row.trailing { return false }
+        return row.security != nil
+    }
+
+    /// VoiceOver label of a security row: the full name (never the truncated or scrolling text), then the security summary.
+    static func toggleLabel(_ row: RowState) -> String { "\(row.name). \(row.security?.accessibilityLabel ?? "")" }
+
+    /// Chevron (10 pt) + gap (6 pt): the text of every security row starts this far in.
+    static let chevronIndent: CGFloat = 16
+
+    private var chevron: some View {
+        Image(systemName: "chevron.right").font(.system(size: 8, weight: .bold))
+            .foregroundStyle(theme.fg2).frame(width: 10, height: 10)
+            .rotationEffect(.degrees(row.security?.open == true ? 90 : 0))
+            .measured("row-chev")
+            .padding(.top, 4)
+            .accessibilityHidden(true)
+    }
+
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 8) {
-                VStack(alignment: .leading, spacing: 1) {
-                    nameLine
-                    versionLine
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                trailing
+            mainLine
+                .modifier(IfKey(on: row.tags.contains(.password), keys: ["row-password"]))
+                .modifier(IfKey(on: row.trailing == .copyAndUpdate || row.trailing == .copyAndUpdateDisabled, keys: ["row-major"]))
+                .modifier(IfKey(on: row.id.hasPrefix("macOS:"), keys: ["row-macos"]))
+                .modifier(IfKey(on: row.trailing == .status(.skipped, canViewLog: false), keys: ["row-skipped"]))
+            if togglesDetails, let sec = row.security, sec.open {
+                AdvisoryDetailsView(itemID: row.id, security: sec, actions: actions)
             }
-            .padding(.vertical, 5).padding(.trailing, 12).padding(.leading, 14)
-            .frame(minHeight: 36)
-            .measured("row")
-            .modifier(IfKey(on: row.tags.contains(.password), keys: ["row-password"]))
-            .modifier(IfKey(on: row.trailing == .copyAndUpdate, keys: ["row-major"]))
-            .modifier(IfKey(on: row.id.hasPrefix("macOS:"), keys: ["row-macos"]))
-            .modifier(IfKey(on: row.trailing == .status(.skipped, canViewLog: false), keys: ["row-skipped"]))
             if let tail = row.logTail {
                 Text(tail).font(.mono(10.5)).foregroundStyle(theme.fg2)
                     .lineSpacing(Self.tailLineSpacing)
@@ -387,6 +408,53 @@ struct RowView: View {
         }
     }
 
+    @ViewBuilder private var mainLine: some View {
+        if togglesDetails {
+            // The text column is one button: name, version line, capsule and the space between toggle the details;
+            // Update, the copy icon and Software Update stay separate controls.
+            HStack(spacing: 0) {
+                Button { actions.toggleDetails(row.id) } label: {
+                    HStack(alignment: .top, spacing: 6) {
+                        chevron
+                        VStack(alignment: .leading, spacing: 1) {
+                            nameLine
+                            versionLine
+                        }
+                    }
+                    .padding(.vertical, 5).padding(.leading, 14).padding(.trailing, 8)
+                    .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .focused($columnFocused)
+                .onHover { columnHover = $0 }
+                .accessibilityLabel(Self.toggleLabel(row))   // the full name is read once, here
+                .accessibilityValue(row.security?.accessibilityValue ?? "")
+                .accessibilityIdentifier("security-row-\(row.id)")
+                HStack(spacing: 8) { trailing }.padding(.trailing, 12)
+            }
+            .frame(minHeight: 36)
+            .background(hovering || force.rowHover ? theme.rowHover : .clear)
+            .onHover { hovering = $0 }
+            .measured("row")
+        } else {
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 1) {
+                    nameLine
+                    versionLine
+                }
+                .padding(.leading, row.security != nil ? Self.chevronIndent : 0)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+                .onHover { columnHover = $0 }
+                trailing
+            }
+            .padding(.vertical, 5).padding(.trailing, 12).padding(.leading, 14)
+            .frame(minHeight: 36)
+            .measured("row")
+        }
+    }
+
     static let tailLineSpacing: CGFloat = {
         let f = (NSFont(name: "Menlo", size: 10.5) ?? NSFont.monospacedSystemFont(ofSize: 10.5, weight: .regular))
         let natural = NSLayoutManager().defaultLineHeight(for: f)
@@ -395,11 +463,15 @@ struct RowView: View {
 
     private var nameLine: some View {
         HStack(spacing: 6) {
-            // Name wins over the tags (mockup: "macOS Tahoe 26.7.3" stays whole, the tag may overhang).
-            Text(row.name).font(.ui(13)).foregroundStyle(theme.fg).lineLimit(1).fixedSize(horizontal: true, vertical: false)
+            // The name gives way: it truncates with a tail ellipsis (16Y-C) while the tags and the capsule (fixed size)
+            // keep their full width, so nothing runs under the trailing control.
+            MarqueeName(text: row.name, color: theme.fg, hovering: columnHover || force.columnHover, focused: columnFocused || force.columnFocus,
+                        detailsOpen: row.security?.open == true)
+                .layoutPriority(-1)
             ForEach(row.tags, id: \.self) { TagView(tag: $0) }
+            if let sec = row.security { SecurityCapsule(level: sec.level) }
         }
-        // minWidth 0: report the column width even when name + tag overhang it (as in the mockup).
+        // minWidth 0: report the column width, not the ideal width of the name.
         .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
         .frame(height: Metric.lh(13))
         .measured("row-name", fontSize: 13)
@@ -414,13 +486,16 @@ struct RowView: View {
         return text.font(.ui(11)).monospacedDigit().foregroundStyle(theme.fg2)
             .line(Metric.lh(11)).frame(maxWidth: .infinity, alignment: .leading)
             .measured("row-ver", "row-version", fontSize: 11)
+            .modifier(IfKey(on: { if case .status = row.trailing { true } else { false } }(), keys: ["row-version-status"]))
     }
 
     @ViewBuilder private var trailing: some View {
         switch row.trailing {
         case .update:
             PillButton(title: "Update") { actions.updateItem(row.id) }.measured("row-update", fontSize: 12)
-        case .copyAndUpdate:
+        case .updateDisabled:
+            PillButton(title: "Update", enabled: false) {}.opacity(0.45).measured("row-update", fontSize: 12)
+        case .copyAndUpdate, .copyAndUpdateDisabled:
             Button { actions.copyCommand(row.id) } label: {
                 Image(systemName: row.copied ? "checkmark.circle" : "doc.on.doc").font(.system(size: 12, weight: .regular))
                     .foregroundStyle(row.copied ? theme.green : theme.fg2)
@@ -431,9 +506,13 @@ struct RowView: View {
             .accessibilityLabel(row.copied ? "Copied" : "Copy command")
             .measured("row-copy")
             .modifier(IfKey(on: row.copied, keys: ["row-copied"]))
-            PillButton(title: "Update") { actions.updateItem(row.id) }.measured("row-major-update", fontSize: 12)
+            if row.trailing == .copyAndUpdateDisabled {
+                PillButton(title: "Update", enabled: false) {}.opacity(0.45).measured("row-major-update", fontSize: 12)
+            } else {
+                PillButton(title: "Update") { actions.updateItem(row.id) }.measured("row-major-update", fontSize: 12)
+            }
         case .openSoftwareUpdate:
-            PillButton(title: "Open Software Update", kind: .ghost) { actions.openSoftwareUpdate() }.measured("row-open-su", fontSize: 12)
+            PillButton(title: "Software Update", kind: .ghost) { actions.openSoftwareUpdate() }.measured("row-open-su", fontSize: 12)
         case .status(let s, let canLog):
             StatusView(status: s)
             if canLog {
@@ -496,10 +575,134 @@ struct TagView: View {
                 .background(t.orange.opacity(0.16), in: RoundedRectangle(cornerRadius: 4))
                 .measured("tag-major", fontSize: 9.5)
         case .restart:
-            Text("RESTART").font(.ui(9.5, .bold)).tracking(0.285).line(Metric.lh(9.5)).fixedSize()
-                .foregroundStyle(t.red)
+            // Neutral grey like "password": red now means CRITICAL only (D-014).
+            Text("restart").font(.ui(9.5, .semibold)).line(Metric.lh(9.5)).fixedSize()
+                .foregroundStyle(t.fg2)
                 .padding(.horizontal, 4).padding(.vertical, 1)
-                .background(t.red.opacity(0.14), in: RoundedRectangle(cornerRadius: 4))
+                .background(t.chipBg, in: RoundedRectangle(cornerRadius: 4))
+                .measured("tag-restart", fontSize: 9.5)
         }
+    }
+}
+
+/// The capsule of a security row (frame 16): CRITICAL red, HIGH dark orange, SECURITY (macOS) red.
+struct SecurityCapsule: View {
+    let level: SecurityLevel
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let t = Theme(scheme: scheme)
+        let (label, ink, bg): (String, Color, Color) = switch level {
+        case .critical: ("CRITICAL", t.red, t.red.opacity(0.14))
+        case .high: ("HIGH", t.highInk, t.orange.opacity(0.20))
+        case .macOS: ("SECURITY", t.red, t.red.opacity(0.14))
+        }
+        Text(label).font(.ui(9.5, .bold)).tracking(0.285).line(Metric.lh(9.5)).fixedSize()
+            .foregroundStyle(ink)
+            .padding(.horizontal, 4).padding(.vertical, 1)
+            .background(bg, in: RoundedRectangle(cornerRadius: 4))
+            .measured("tag-security", fontSize: 9.5)
+    }
+}
+
+/// Inline details under a security row (frame 16I/16J/16T): heading, one block per advisory (the id is the link,
+/// severity capsule, full summary, no clamp) or, for macOS, one line and the Apple link. No inner height cap:
+/// the list scrolls as a whole.
+struct AdvisoryDetailsView: View {
+    let itemID: String
+    let security: SecurityInfo
+    let actions: PopoverActions
+    @Environment(\.colorScheme) private var scheme
+
+    private var theme: Theme { Theme(scheme: scheme) }
+
+    /// CSS line height 1.3 at 12 pt minus the font's natural line height: applied as line spacing (and once as a bottom
+    /// padding) so a summary is as tall as the mockup's.
+    static let summaryExtra: CGFloat = {
+        let natural = NSLayoutManager().defaultLineHeight(for: NSFont.systemFont(ofSize: 12))
+        return max(0, Metric.lh(12) - natural)
+    }()
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if security.level == .macOS { macOSBody } else { advisoryBody }
+        }
+        .padding(.top, 10).padding(.bottom, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(theme.chipBg, in: RoundedRectangle(cornerRadius: 10))
+        .measured("adv")
+        .padding(.top, 2).padding(.trailing, 12).padding(.bottom, 8).padding(.leading, 14)
+    }
+
+    private var advisoryBody: some View {
+        VStack(spacing: 0) {
+            let n = security.advisories.count
+            VStack(spacing: 0) {
+                Text("Fixes \(n) \(n == 1 ? "vulnerability" : "vulnerabilities")").font(.ui(12, .semibold)).foregroundStyle(theme.fg)
+                    .line(Metric.lh(12)).frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 12).padding(.bottom, 8)
+                Separator(color: theme.sep)
+            }
+            .measured("adv-title")
+            ForEach(Array(security.advisories.enumerated()), id: \.offset) { index, a in
+                VStack(spacing: 0) {
+                    HStack(spacing: 8) {
+                        Button { actions.openAdvisory(itemID, a.id) } label: {
+                            Text(a.id).font(.mono(11)).foregroundStyle(theme.accent).lineLimit(1).truncationMode(.tail)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(a.id)
+                        .accessibilityIdentifier("advisory-link-\(a.id)")
+                        .measured("adv-id", fontSize: 11)
+                        SeverityCapsule(severity: a.severity)
+                    }
+                    Text(a.summary).font(.ui(12)).foregroundStyle(theme.fg)
+                        .lineSpacing(Self.summaryExtra)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.bottom, Self.summaryExtra)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .measured("adv-sum", fontSize: 12)
+                        .padding(.top, 3)
+                }
+                .padding(.horizontal, 12).padding(.vertical, 8)
+                if index < security.advisories.count - 1 { Separator(color: theme.sep) }
+            }
+        }
+    }
+
+    private var macOSBody: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Security fixes only, no new features.").font(.ui(12)).foregroundStyle(theme.fg)
+                .line(Metric.lh(12)).frame(maxWidth: .infinity, alignment: .leading)
+                .measured("adv-line", fontSize: 12)
+            HStack(spacing: 0) {
+                Button { actions.openAppleSecurityReleases() } label: {
+                    Text("Apple security releases").font(.ui(11)).foregroundStyle(theme.accent).line(Metric.lh(11)).fixedSize()
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("apple-security-releases")
+                Spacer(minLength: 0)
+            }
+            .measured("adv-apple")
+            .padding(.top, 6)
+        }
+        .padding(.horizontal, 12).padding(.bottom, 2)
+    }
+}
+
+/// Severity capsule of the inline details (`.sev`): CRITICAL white on red, HIGH dark orange on an orange tint.
+struct SeverityCapsule: View {
+    let severity: AdvisorySeverity
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let t = Theme(scheme: scheme)
+        let critical = severity == .critical
+        Text(severity.rawValue.uppercased()).font(.ui(9.5, .bold)).tracking(0.285).line(Metric.lh(9.5)).fixedSize()
+            .foregroundStyle(critical ? .white : t.sevHighInk)
+            .padding(.horizontal, 7).padding(.vertical, 1)
+            .background(critical ? t.sevCriticalBg : t.sevHighBg, in: RoundedRectangle(cornerRadius: 8))
+            .measured("adv-sev", fontSize: 9.5)
     }
 }

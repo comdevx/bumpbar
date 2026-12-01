@@ -29,6 +29,13 @@ public enum QAOpen {
         case list, long, many, updating, finished, empty, filter, more, selfupdate
         /// Frame 13: majors collapsed / expanded; frame 14: a fast and a slow source while checking.
         case major, majorOpen = "major-open", checking, checkingSlow = "checking-slow"
+        /// Frames 16A (security group), 16I (details open on the critical row), 16S (macOS point release and
+        /// security-only release) and 16G (37 updates: banner, filter, collapsed groups).
+        case security, securityOpen = "security-open", securityMacos = "security-macos", securityMany = "security-many"
+        /// Frames 16L-1/2/3: a run on the security list (serve updating), the same run after serve failed, and the list after.
+        case securityRun = "security-run", securityFailed = "security-failed", securityAfter = "security-after"
+        /// Long names with every tag kind (security, password, restart, major) at 360 pt: truncation, no overlap.
+        case longNames = "long-names"
     }
 
     public static let popoverStepSeconds = 12.0
@@ -126,6 +133,83 @@ enum QAFixtures {
         return [SourceResult(target: .npm, items: npm.map { item(.npm, $0.0, $0.1, $0.2, notify: .major) }),
                 SourceResult(target: .macOS, items: [safari, macTahoe, mac27])]
     }
+
+    // MARK: Security fixes (frame 16; fixture ids and texts, never fetched)
+
+    static func advisory(_ id: String, _ severity: AdvisorySeverity, _ summary: String) -> SecurityAdvisory {
+        SecurityAdvisory(ids: [id], severity: severity, summary: summary)!
+    }
+    static let nextSecurity = UpdateItem(
+        source: .npm, name: "next", currentVersion: "13.1.2", latestVersion: "16.4.6", notifyOnly: .major,
+        advisories: [advisory("CVE-2025-29927", .critical, "Authorization bypass in Next.js middleware via a crafted x-middleware-subrequest header"),
+                     advisory("CVE-2024-46982", .high, "Cache poisoning of non-dynamic server-side rendered routes can serve attacker-controlled content to other visitors"),
+                     advisory("GHSA-7gfc-8cq8-jh5f", .high, "Authorization bypass when a path-based check is evaluated before middleware rewrites")])
+    static let serveSecurity = UpdateItem(
+        source: .npm, name: "serve", currentVersion: "14.2.0", latestVersion: "14.2.4",
+        advisories: [advisory("CVE-2025-47932", .high, "Path traversal in the static file handler lets a request read files outside the served directory")])
+    static let macSecurity = UpdateItem(
+        source: .macOS, name: "Tahoe-security", displayName: "macOS Tahoe 26.6.1 (a)", currentVersion: "26.6.1", latestVersion: "26.6.1 (a)",
+        notifyOnly: .macOS, securityOnlyRelease: true)
+
+    /// Frame 16A: 11 updates, two of them security fixes.
+    static var security: [SourceResult] {
+        [SourceResult(target: .homebrew, items: [flutter, zerotier]),
+         SourceResult(target: .npm, items: [nextSecurity, serveSecurity, playwrightMcp, firebase, playwright, npmMajor]),
+         SourceResult(target: .rustup, items: [rustStable, rustup]), SourceResult(target: .macOS, items: [macTahoe])]
+    }
+
+    /// Every tag kind with a name too long for the 360 pt column (16Y-C): the name truncates, nothing overlaps.
+    static var longNames: [SourceResult] {
+        func advisory(_ n: String) -> SecurityAdvisory { SecurityAdvisory(ids: ["CVE-2025-11111"], severity: .critical, summary: "Bad \(n)")! }
+        let secNpm = UpdateItem(source: .npm, name: "@modelcontextprotocol/server-sequential-thinking", currentVersion: "2024.12.1", latestVersion: "2025.7.1",
+                                advisories: [advisory("npm")])
+        let secNpmMajor = UpdateItem(source: .npm, name: "@modelcontextprotocol/server-everything-and-more", currentVersion: "1.0.0", latestVersion: "2.0.0",
+                                     notifyOnly: .major, advisories: [advisory("major")])
+        let secMac = UpdateItem(source: .macOS, name: "Tahoe-security", displayName: "macOS Tahoe 26.6.1 (a)", currentVersion: "26.6.1", latestVersion: "26.6.1 (a)",
+                                notifyOnly: .macOS, securityOnlyRelease: true)
+        let secMacLong = UpdateItem(source: .macOS, name: "Tahoe-security-2", displayName: "macOS Tahoe 26.6.1 (a) Background Security Improvement Extra",
+                                    currentVersion: "26.6.1", latestVersion: "26.6.1 (b)", notifyOnly: .macOS, securityOnlyRelease: true)
+        let restart = item(.macOS, "Tahoe-restart", "26.6.2", "26.7.3", display: "macOS Tahoe 26.7.3 with an unusually long release title", notify: .macOS, restart: true)
+        let major = item(.macOS, "Tahoe-major", "26.6.2", "27.2.1", display: "macOS Tahoe Next Generation Edition 27.2.1", notify: .macOS)
+        let npmMajor = item(.npm, "@modelcontextprotocol/server-sequential-thinking-major", "1.0.0", "2.0.0", notify: .major)
+        let pwCask = item(.homebrewCask, "long-cask", "1.0", "2.0", display: "A Remarkably Long Application Name Needing Password", password: true)
+        let pwStore = item(.appStore, "999", "1.0", "2.0", display: "Another Remarkably Long App Store Application Name", password: true)
+        return [SourceResult(target: .npm, items: [secNpm, secNpmMajor, npmMajor]), SourceResult(target: .homebrew, items: [pwCask]),
+                SourceResult(target: .appStore, items: [pwStore]),
+                SourceResult(target: .macOS, items: [secMac, secMacLong, restart, major])]
+    }
+
+    /// Frame 16S: a point release (restart) and a security-only release side by side.
+    static var securityMacos: [SourceResult] {
+        [SourceResult(target: .homebrew, items: [flutter]), SourceResult(target: .npm, items: [serveSecurity, firebase, playwright]),
+         SourceResult(target: .macOS, items: [macSecurity, macTahoe])]
+    }
+
+    /// Frame 16G: 37 updates, three of them security fixes (critical, high, macOS).
+    static var securityMany: [SourceResult] {
+        let brew = (1...8).map { item(.homebrewFormula, "formula\($0)", "1.0.\($0)", "1.1.\($0)") }
+        let safe: [UpdateItem] = [
+            item(.npm, "@github/copilot", "1.0.70", "1.0.116"), item(.npm, "@google/gemini-cli", "0.34.0", "0.71.1"),
+            playwrightMcp, firebase, playwright,
+            item(.npm, "depcheck", "1.4.0", "1.4.7"), item(.npm, "nodemon", "3.0.1", "3.1.10"),
+            item(.npm, "yarn", "1.22.0", "1.22.22"), item(.npm, "pm2", "5.3.0", "5.4.3"),
+            item(.npm, "typescript", "5.3.0", "5.9.2"), item(.npm, "vercel", "32.0.0", "39.0.0")]
+        let majors = [npmMajor, nestMajor] + (1...7).map { item(.npm, "major-tool\($0)", "1.0.0", "2.0.0", notify: .major) }
+        return [SourceResult(target: .homebrew, items: brew), SourceResult(target: .appStore, items: [telegram, magnet]),
+                SourceResult(target: .npm, items: [nextSecurity, serveSecurity] + safe + majors), SourceResult(target: .pnpm, items: [pnpmMajor]),
+                SourceResult(target: .rustup, items: [rustStable, rustup]), SourceResult(target: .macOS, items: [macSecurity, macTahoe])]
+    }
+
+    /// Frame 16L: the 8 runnable items of `security`; `next` (major) and the macOS items never run.
+    static func securityRun(failed: Bool) -> [ItemRunState] {
+        let queued = [zerotier, playwrightMcp, firebase, playwright, rustStable, rustup]
+        let head: [ItemRunState] = failed
+            ? [ItemRunState(item: serveSecurity, status: .failed(exitCode: 243, message: nil), logPath: "/tmp/bumpbar-qa.log"),
+               ItemRunState(item: flutter, status: .updating)]
+            : [ItemRunState(item: serveSecurity, status: .updating), ItemRunState(item: flutter, status: .queued)]
+        return head + queued.map { ItemRunState(item: $0, status: .queued) }
+    }
+    static let securityRunTails = [serveSecurity.id: "npm error code EACCES\nnpm error path /opt/homebrew/lib/node_modules/serve\nnpm error Error: EACCES: permission denied"]
 
     static var runItems: [ItemRunState] {
         [ItemRunState(item: flutter, status: .done), ItemRunState(item: playwrightMcp, status: .updating),
@@ -228,6 +312,25 @@ extension AppModel {
             if scenario == .majorOpen { toggleMajor(String(UpdateGroup.npm.rawValue)) }
             if scenario == .checking { qaShowCheck(source: .npm, index: 3, total: 7, elapsed: 2) }
             if scenario == .checkingSlow { qaShowCheck(source: .macOS, index: 7, total: 7, elapsed: 24) }
+        case .security, .securityOpen:
+            setResults(QAFixtures.security, checkedAt: at)
+            if scenario == .securityOpen { toggleSecurityDetails(QAFixtures.nextSecurity.id) }
+        case .securityRun, .securityFailed:
+            setResults(QAFixtures.security, checkedAt: at)
+            restoreRun(items: QAFixtures.securityRun(failed: scenario == .securityFailed), running: true,
+                       logTails: scenario == .securityFailed ? QAFixtures.securityRunTails : [:])
+        case .securityAfter:
+            var r = QAFixtures.security
+            r[1] = SourceResult(target: .npm, items: r[1].items.filter { $0.id != QAFixtures.serveSecurity.id })
+            setResults(r, checkedAt: at)
+        case .longNames:
+            setResults(QAFixtures.longNames, checkedAt: at)
+        case .securityMacos:
+            setResults(QAFixtures.securityMacos, checkedAt: at)
+        case .securityMany:
+            setResults(QAFixtures.securityMany, checkedAt: at)
+            for g in [UpdateGroup.homebrew, .appStore, .pnpm, .rustUv, .macOS] where collapsedGroups.contains(g) == false { toggleGroup(String(g.rawValue)) }
+            qaShowRelease(LatestRelease(version: "0.4.0", pageURL: URL(string: "https://github.com/comdevx/bumpbar/releases/tag/v0.4.0")!), running: "0.3.0")
         case .more:
             setResults(QAFixtures.many, checkedAt: at)
             for g in UpdateGroup.allCases { showMore(String(g.rawValue)); if collapsedGroups.contains(g) { toggleGroup(String(g.rawValue)) } }
